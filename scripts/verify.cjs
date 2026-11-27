@@ -302,7 +302,7 @@ async function finish() {
   await page.getByText("A little").click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Start trading" }).click();
-  s = await state(page);
+  s = await stateWhen(page, (st) => st.profile?.onboarded); // sp-app writes are debounced: wait for the stored state
   check("onboarding saves profile", s.profile.onboarded && s.profile.name === "Alex" && s.profile.experience === "some");
   check("starts with $100,000 cash", s.cash === 100000);
   check("onboarding stores consent with version and timestamp", s.profile.consent?.version === TERMS_VERSION && !isNaN(Date.parse(s.profile.consent?.acceptedAt)), JSON.stringify(s.profile.consent));
@@ -429,7 +429,7 @@ async function finish() {
   const answers = [1, 2]; // correct answers for this lesson
   for (let i = 0; i < (await fs_.count()); i++) await fs_.nth(i).locator("button").nth(answers[i]).click();
   await page.getByRole("button", { name: "Check answers" }).click();
-  s = await state(page);
+  s = await stateWhen(page, (st) => st.completedLessons["position-sizing"]?.quiz === 1 && st.xp - xpBefore >= 75);
   check("lesson completion + perfect quiz awards 75 XP", s.completedLessons["position-sizing"]?.quiz === 1 && s.xp - xpBefore >= 75, `+${s.xp - xpBefore} XP`);
 
   // lesson widgets (Task 4)
@@ -1383,7 +1383,10 @@ async function finish() {
     await tabA.goto(`${BASE}/markets/KO`);
     await tabB.goto(`${BASE}/coach`);
     await tabA.locator("#qty").waitFor();
-    const n0 = (await state(tabA)).trades.length;
+    // count this test's own orders: an exit leg of an earlier bracket may legitimately fill while it runs
+    const koBuys = (st) => st.trades.filter((t) => t.symbol === "KO" && t.side === "buy" && t.role === "entry").length;
+    const n0 = koBuys(await state(tabA));
+    const ids0 = new Set((await state(tabA)).trades.map((t) => t.id));
     await tabB.getByLabel("Message Nova").fill("Stream me a long reply while I trade");
     await tabB.getByLabel("Message Nova").press("Enter");
     let placed = 0;
@@ -1398,7 +1401,8 @@ async function finish() {
     await tabA.waitForTimeout(1500);
     const sa = await state(tabA), sb = await state(tabB);
     const reply = (st) => st.chat.filter((m) => m.role === "assistant").map((m) => m.content.trim()).pop();
-    check("trading 50 orders in one tab while another streams a reply: zero lost orders", sa.trades.length === n0 + 50 && sb.trades.length === n0 + 50, `A ${sa.trades.length - n0}, B ${sb.trades.length - n0} of ${placed}`);
+    const extra = sa.trades.filter((t) => !ids0.has(t.id) && !(t.symbol === "KO" && t.side === "buy" && t.role === "entry")).map((t) => `${t.role} ${t.side} ${t.symbol}`);
+    check("trading 50 orders in one tab while another streams a reply: zero lost orders", koBuys(sa) === n0 + 50 && koBuys(sb) === n0 + 50, `A ${koBuys(sa) - n0}, B ${koBuys(sb) - n0} of ${placed}${extra.length ? `; other fills meanwhile: ${extra.join(", ")}` : ""}`);
     check("the streamed reply and the question are intact in storage and in both tabs", reply(sb) === expected && sb.chat.some((m) => m.role === "user" && m.content.startsWith("Stream me a long reply")) && reply(sa) === expected, `${(reply(sb) ?? "").length}/${expected.length} chars`);
     await c.close();
   });
@@ -1539,7 +1543,7 @@ async function finish() {
     check("theme choice applies", (await p.evaluate(() => document.documentElement.dataset.theme)) === "light");
     await p.getByRole("button", { name: "Reset practice account" }).click();
     await p.getByRole("dialog").getByRole("button", { name: "Reset account" }).click();
-    const rs = await state(p);
+    const rs = await stateWhen(p, (st) => st.cash === 100000 && st.trades.length === 0);
     check("reset practice account restores cash, clears trades, keeps profile and consent", rs.cash === 100000 && rs.trades.length === 0 && rs.profile.onboarded === true && rs.profile.consent?.version === TERMS_VERSION);
     await p.getByRole("button", { name: "Delete all my data" }).click();
     const del = p.getByRole("dialog").getByRole("button", { name: "Delete everything" });
