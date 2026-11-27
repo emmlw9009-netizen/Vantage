@@ -1,6 +1,6 @@
 import { TICKER_MAP } from "./market-data";
 import { pct, usd } from "./format";
-import { atMost, meetsRewardRisk, rewardRiskOf } from "./money";
+import { atMost, formatRewardRisk, meetsRewardRisk, rewardRiskOf } from "./money";
 
 export type FlagTone = "good" | "warn" | "risk";
 
@@ -131,10 +131,10 @@ export function analyzeTrade(t: TradeInput, ctx: PortfolioContext): Analysis {
         metrics.rewardRisk = rr;
         if (meetsRewardRisk(rr)) {
           score += 6;
-          flags.push({ id: "rr-good", tone: "good", title: `Reward-to-risk ${rr.toFixed(1)} : 1`, detail: "At this ratio you can be wrong more than half the time and still come out ahead.", lesson: "risk-reward" });
+          flags.push({ id: "rr-good", tone: "good", title: `Reward-to-risk ${formatRewardRisk(rr)} : 1`, detail: "At this ratio you can be wrong more than half the time and still come out ahead.", lesson: "risk-reward" });
         } else if (rr < 1.2) {
           score -= 5;
-          flags.push({ id: "rr-bad", tone: "warn", title: `Reward-to-risk only ${rr.toFixed(1)} : 1`, detail: "You're risking about as much as you hope to make. Look for setups closer to 2 : 1.", lesson: "risk-reward" });
+          flags.push({ id: "rr-bad", tone: "warn", title: `Reward-to-risk only ${formatRewardRisk(rr)} : 1`, detail: "You're risking about as much as you hope to make. Look for setups closer to 2 : 1.", lesson: "risk-reward" });
         }
       }
     } else {

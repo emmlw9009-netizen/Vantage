@@ -3,7 +3,7 @@
  * Reward and risk are compared with money.ts so a widget agrees with the ticket, the review and the coach.
  */
 import { hashString, mulberry32, round2 } from "./market-data";
-import { rewardRiskOf, meetsRewardRisk, toCents } from "./money";
+import { floorRewardRisk, formatRewardRisk, rewardRiskOf, meetsRewardRisk, toCents } from "./money";
 
 /** Parse a typed price or amount. Accepts "$1,000.50". Returns undefined for blanks and junk. */
 export function parseAmount(raw: string): number | undefined {
@@ -34,6 +34,7 @@ export function sizePosition(account: number | undefined, riskPct: number, entry
   if (!entry || entry <= 0) return { ok: false, message: "Enter an entry price above zero." };
   if (!stop || stop <= 0) return { ok: false, message: "Enter a stop price above zero." };
   const perCents = toCents(entry) - toCents(stop);
+  if (perCents <= 0 && stop < entry) return { ok: false, message: "Prices are in whole cents. Enter a stop at least one cent below your entry." };
   if (perCents <= 0) return { ok: false, message: "Your stop must be below your entry. Move the stop to the price where your idea is wrong." };
   const perShare = perCents / 100;
   const riskBudget = (account * riskPct) / 100;
@@ -49,12 +50,20 @@ export function sizePosition(account: number | undefined, riskPct: number, entry
   };
 }
 
-/** Reward to risk, its 2 to 1 verdict and the break-even win rate 1 / (1 + R). */
+/**
+ * Reward to risk, its 2 to 1 verdict and the break-even win rate. R is shown floored to one decimal (money.ts), and the
+ * break-even is worked out from that same shown R, so the two numbers on screen always agree with each other and a
+ * 1.98 plan never looks identical to an exact 2 to 1 (1.9 and 34%, not 2.0 and 33%).
+ */
 export function rewardRiskPlan(entry?: number, stop?: number, target?: number) {
   const r = rewardRiskOf(entry ?? 0, stop, target);
   if (r === undefined) return undefined;
-  return { r, meets: meetsRewardRisk(r), breakEven: 1 / (1 + r) };
+  const shown = floorRewardRisk(r);
+  return { r, shown, label: formatRewardRisk(r), meets: meetsRewardRisk(r), breakEven: 1 / (1 + shown) };
 }
+
+/** True when both prices are above zero, the stop is below the entry, but they round to the same cent. */
+export const sameCent = (entry?: number, stop?: number) => entry !== undefined && stop !== undefined && entry > 0 && stop > 0 && stop < entry && toCents(entry) === toCents(stop);
 
 /* ---------------- trend spotter ---------------- */
 export type TrendKind = "up" | "down" | "range";

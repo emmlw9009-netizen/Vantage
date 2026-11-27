@@ -21,6 +21,13 @@ export function rewardRiskOf(entry: number, stop?: number, target?: number): num
 /** Reward at least 2 times the risk. */
 export const meetsRewardRisk = (rr: number | undefined | null): boolean => rr != null && rr >= 2 - EPS;
 
+/**
+ * Reward to risk floored to one decimal, with the same tolerance as meetsRewardRisk. Every screen shows R this way,
+ * so "2.0" appears only beside a plan that passes the 2 to 1 check, and a 1.98 plan reads "1.9", never "2.0".
+ */
+export const floorRewardRisk = (rr: number) => Math.floor((rr + EPS) * 10) / 10;
+export const formatRewardRisk = (rr: number) => floorRewardRisk(rr).toFixed(1);
+
 /** value <= limit, tolerant of floating point (risk 2%, position 25%). */
 export const atMost = (value: number, limit: number) => value <= limit + EPS;
 

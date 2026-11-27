@@ -170,7 +170,7 @@ function Feed() {
               </header>
               <p className="mt-3 whitespace-pre-line break-words text-[15px] leading-6 [overflow-wrap:anywhere]">{p.body}</p>
               <div className="mt-2 flex items-center gap-1 t-small text-ink-2">
-                <button onClick={() => toggleLike(p.id)} data-like className={cn("inline-flex min-h-10 w-14 items-center justify-start gap-2 rounded-md px-2 hover:bg-well", liked[p.id] && "text-ink")} aria-pressed={!!liked[p.id]} aria-label="Like this post">
+                <button onClick={() => toggleLike(p.id)} data-like className={cn("inline-flex min-h-10 w-14 items-center justify-start gap-2 rounded-md px-2 hover:bg-well", liked[p.id] && "text-ink")} aria-pressed={!!liked[p.id]} aria-label={!p.demo || p.likeCount > 0 ? `Like this post, ${p.likeCount} ${p.likeCount === 1 ? "like" : "likes"}` : "Like this post"}>
                   <CheckCell state={liked[p.id] ? "done" : "todo"} size={20} ink />
                   {(!p.demo || p.likeCount > 0) && (
                     <span className="tnum" data-like-count>

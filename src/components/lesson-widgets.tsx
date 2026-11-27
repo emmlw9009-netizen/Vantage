@@ -5,13 +5,13 @@
  * PositionSizeWidget, RewardRiskWidget and TrendSpotterWidget take plain props and read no store, so the public
  * calculator pages can reuse them. LessonWidget is the store-aware wrapper the lesson page renders.
  */
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useApp, equityOf } from "@/store/app";
 import { useMarket } from "@/store/market";
 import { usd, num, cn } from "@/lib/format";
 import { minTarget } from "@/lib/money";
 import { MarkGlyph } from "@/components/marks";
-import { classifySwings, parseAmount, rewardRiskPlan, sizePosition, trendRound, TREND_LABEL, TREND_WHY, type TrendChart, type TrendKind } from "@/lib/widget-math";
+import { classifySwings, parseAmount, rewardRiskPlan, sameCent, sizePosition, trendRound, TREND_LABEL, TREND_WHY, type TrendChart, type TrendKind } from "@/lib/widget-math";
 import type { WidgetId } from "@/lib/course";
 
 /* ---------------- shared pieces ---------------- */
@@ -47,7 +47,7 @@ function NumberField({ label, value, onChange, prefix, suffix, error, hint, test
           data-testid={testId}
           inputMode="decimal"
           autoComplete="off"
-          maxLength={12}
+          maxLength={16}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={error ? true : undefined}
@@ -82,8 +82,15 @@ function Readout({ label, value, testId, strong }: { label: string; value: strin
 }
 
 /* ---------------- position size ---------------- */
-export function PositionSizeWidget({ defaultAccount = 100000 }: { defaultAccount?: number }) {
-  const [account, setAccount] = useState(String(Math.round(defaultAccount)));
+/** Share of the account, readable at any size: "20.0%", "250%", "10,000%". */
+const pctLabel = (ratio: number) => (ratio < 1 ? `${(ratio * 100).toFixed(1)}%` : `${num(Math.round(ratio * 100))}%`);
+
+/**
+ * `cash` is the practice account's cash right now (lesson pages only). The public calculators have no account, so they
+ * check the position against the account size typed in.
+ */
+export function PositionSizeWidget({ defaultAccount = 100000, cash }: { defaultAccount?: number; cash?: number }) {
+  const [account, setAccount] = useState(num(Math.round(defaultAccount)));
   const [risk, setRisk] = useState(1);
   const [entry, setEntry] = useState("100");
   const [stop, setStop] = useState("95");
@@ -94,6 +101,15 @@ export function PositionSizeWidget({ defaultAccount = 100000 }: { defaultAccount
   const res = sizePosition(a, risk, e, s);
   const stopError = !res.ok && /stop/i.test(res.message) ? res.message : undefined;
   const otherError = !res.ok && !stopError ? res.message : undefined;
+  // Impossible or extreme positions get a plain warning, worst case first. The 25% note is only for 25% to 100%.
+  let warning: { tone: "risk" | "warn"; text: string } | undefined;
+  if (res.ok && res.shares > 0) {
+    if (res.pctOfAccount > 1 + 1e-9)
+      warning = { tone: "risk", text: `That position is ${pctLabel(res.pctOfAccount)} of your account, more than everything you have. You could not buy it without borrowing. The stop is very close to the entry, so widen the stop or lower the risk.` };
+    else if (cash !== undefined && res.positionValue > cash + 0.005)
+      warning = { tone: "risk", text: `That position costs ${usd(res.positionValue)}, more than the ${usd(cash)} cash in your practice account. Sell something first or buy fewer shares.` };
+    else if (res.pctOfAccount > 0.25) warning = { tone: "warn", text: "That is more than 25% of your account in one stock. The stop keeps the loss small, but think about concentration." };
+  }
 
   return (
     <WidgetShell id="position-size" title="Size a position yourself" intro="Change any number. The share count updates as you type. Simulated figures, not advice.">
@@ -112,17 +128,23 @@ export function PositionSizeWidget({ defaultAccount = 100000 }: { defaultAccount
       </div>
       {res.ok ? (
         <>
-          <dl className="mt-6 grid gap-x-6 sm:grid-cols-2" aria-live="polite">
+          <dl className="mt-6 grid gap-x-6 sm:grid-cols-2">
             <Readout label="Shares to buy" value={num(res.shares)} testId="ps-shares" strong />
             <Readout label="Dollars at risk" value={usd(res.dollarRisk)} testId="ps-risk-usd" strong />
             <Readout label="Position value" value={usd(res.positionValue)} testId="ps-value" />
-            <Readout label="Share of your account" value={`${(res.pctOfAccount * 100).toFixed(1)}%`} testId="ps-pct" />
+            <Readout label="Share of your account" value={pctLabel(res.pctOfAccount)} testId="ps-pct" />
           </dl>
-          <p className="tnum mt-3 t-small text-ink-2">
+          {/* one short live sentence instead of re-announcing every readout on each keystroke */}
+          <p className="tnum mt-3 t-small text-ink-2" aria-live="polite" data-testid="ps-summary">
             {usd(res.riskBudget)} budget ÷ {usd(res.perShare)} risk per share = {num(res.shares)} shares.
             {res.shares === 0 && " The stop is too far away for this budget. Tighten it or accept a bigger risk."}
-            {res.pctOfAccount > 0.25 && " That is more than 25% of your account in one stock. The stop keeps the loss small, but think about concentration."}
           </p>
+          {warning && (
+            <p className={cn("mt-2 flex items-start gap-2 t-small", warning.tone === "risk" ? "text-red" : "text-ink")} role="status" data-testid="ps-warning" data-tone={warning.tone}>
+              <MarkGlyph kind={warning.tone} size={16} className="mt-0.5" />
+              <span>{warning.text}</span>
+            </p>
+          )}
         </>
       ) : (
         <p className="mt-6 t-small text-ink-2" aria-live="polite">
@@ -145,7 +167,7 @@ export function RewardRiskWidget() {
   const s = parseAmount(stop);
   const t = parseAmount(target);
   const plan = rewardRiskPlan(e, s, t);
-  const stopErr = s !== undefined && e !== undefined && s >= e ? "Put the stop below your entry. It marks where you are wrong." : undefined;
+  const stopErr = s !== undefined && e !== undefined && s >= e ? "Put the stop below your entry. It marks where you are wrong." : sameCent(e, s) ? "Prices are in whole cents. Enter a stop at least one cent below your entry." : undefined;
   const targetErr = t !== undefined && e !== undefined && t <= e ? "Put the target above your entry. It marks where you take profit." : undefined;
 
   const diagram = useMemo(() => {
@@ -183,27 +205,27 @@ export function RewardRiskWidget() {
             viewBox={`0 0 ${RR.W} ${RR.H}`}
             role="img"
             aria-label={`Plan to scale. Risk ${usd(e - s)} per share from the stop at ${usd(s)} up to the entry at ${usd(e)}. Reward ${usd(t - e)} per share from the entry up to the target at ${usd(t)}.`}
-            className="mt-6 block w-full max-w-[520px] touch-none"
+            className="mt-6 block w-full max-w-[560px] touch-none"
             onPointerMove={onMove}
             onPointerLeave={() => setHover(null)}
             data-testid="rr-diagram"
           >
-            <text x={Math.min(Math.max(diagram.xe, 56), 284)} y={22} textAnchor="middle" fontSize={12} fill="var(--ink-2)">
+            <text x={Math.min(Math.max(diagram.xe, 56), 284)} y={22} textAnchor="middle" fontSize={13} fill="var(--ink-2)">
               Entry {usd(e)}
             </text>
             <line x1={diagram.xe} x2={diagram.xe} y1={28} y2={80} stroke="var(--ink)" strokeWidth={2} />
             <rect x={RR.L} y={42} width={Math.max(1, diagram.xe - RR.L)} height={28} fill="var(--red)" data-testid="rr-risk-bar" />
             <rect x={diagram.xe} y={42} width={Math.max(1, RR.R - diagram.xe)} height={28} fill="var(--ink)" data-testid="rr-reward-bar" />
-            <text x={(RR.L + diagram.xe) / 2} y={96} textAnchor="middle" fontSize={12} fill="var(--red)" fontWeight={600}>
-              {diagram.xe - RR.L > 60 ? `Risk ${usd(e - s)}` : "Risk"}
+            <text x={(RR.L + diagram.xe) / 2} y={96} textAnchor="middle" fontSize={13} fill="var(--red)" fontWeight={600}>
+              {diagram.xe - RR.L > 65 ? `Risk ${usd(e - s)}` : "Risk"}
             </text>
-            <text x={(RR.R + diagram.xe) / 2} y={96} textAnchor="middle" fontSize={12} fill="var(--ink)" fontWeight={600}>
-              {RR.R - diagram.xe > 70 ? `Reward ${usd(t - e)}` : "Reward"}
+            <text x={(RR.R + diagram.xe) / 2} y={96} textAnchor="middle" fontSize={13} fill="var(--ink)" fontWeight={600}>
+              {RR.R - diagram.xe > 76 ? `Reward ${usd(t - e)}` : "Reward"}
             </text>
-            <text x={RR.L} y={128} textAnchor="middle" fontSize={12} fill="var(--ink-2)">
+            <text x={RR.L} y={128} textAnchor="middle" fontSize={13} fill="var(--ink-2)">
               Stop {usd(s)}
             </text>
-            <text x={RR.R} y={128} textAnchor="middle" fontSize={12} fill="var(--ink-2)">
+            <text x={RR.R} y={128} textAnchor="middle" fontSize={13} fill="var(--ink-2)">
               Target {usd(t)}
             </text>
             <line x1={RR.L} x2={RR.R} y1={76} y2={76} stroke="var(--rule-strong)" strokeWidth={1} />
@@ -212,18 +234,21 @@ export function RewardRiskWidget() {
           <p className="mt-1 min-h-10 t-small text-ink-2" aria-hidden>
             {readout}
           </p>
-          <dl className="mt-3 grid gap-x-6 sm:grid-cols-2" aria-live="polite">
+          <dl className="mt-3 grid gap-x-6 sm:grid-cols-2">
             <div className="min-w-0 border-t border-rule py-2.5">
               <dt className="t-small text-ink-2">Reward to risk</dt>
               <dd className="tnum t-readout">
-                <span data-testid="rr-value">{plan.r.toFixed(1)}</span>
+                <span data-testid="rr-value">{plan.label}</span>
                 <span className="t-h3"> to 1</span>
               </dd>
             </div>
             <Readout label="Win rate you need to break even" value={`${(plan.breakEven * 100).toFixed(0)}%`} testId="rr-breakeven" strong />
           </dl>
-          <p className="mt-3 flex items-start gap-2 t-small" data-testid="rr-verdict">
+          <p className="mt-3 flex items-start gap-2 t-small" data-testid="rr-verdict" aria-live="polite">
             {plan.meets ? <MarkGlyph kind="good" size={16} className="mt-0.5" /> : <MarkGlyph kind="warn" size={16} className="mt-0.5" />}
+            <span className="sr-only">
+              {plan.label} to 1, break-even win rate {(plan.breakEven * 100).toFixed(0)}%.{" "}
+            </span>
             <span>{plan.meets ? "This plan meets the 2 to 1 minimum the order ticket checks for." : `This plan is below 2 to 1.${need ? ` Move the target to ${usd(need)} or higher, or tighten the stop.` : ""}`}</span>
           </p>
         </>
@@ -300,12 +325,23 @@ export function TrendSpotterWidget() {
   const [revealed, setRevealed] = useState(false);
   const charts = useMemo(() => trendRound(round), [round]);
   const gid = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const actionRef = useRef<HTMLButtonElement>(null);
+  // Where keyboard focus goes after the button swaps (WCAG 2.4.3): Check keeps it on the button, which now reads
+  // "Try three new charts"; a new round puts it on chart 1's first answer so the next pass starts at the top.
+  const focusNext = useRef<"action" | "first" | null>(null);
+  useEffect(() => {
+    const target = focusNext.current;
+    focusNext.current = null;
+    if (target === "action") actionRef.current?.focus();
+    else if (target === "first") rootRef.current?.querySelector<HTMLInputElement>("fieldset input[type=radio]")?.focus();
+  }, [revealed, round]);
   const answered = charts.every((_, i) => answers[i]);
   const correct = charts.filter((c, i) => answers[i] === classifySwings(c)).length;
 
   return (
     <WidgetShell id="trend-spotter" title="Spot the trend" intro="Label each chart as an uptrend, a downtrend or a range. Look at the swing lows and the swing highs.">
-      <div className="grid gap-6 sm:grid-cols-3">
+      <div ref={rootRef} className="grid gap-6 sm:grid-cols-3">
         {charts.map((c, i) => {
           const truth = classifySwings(c);
           const mine = answers[i];
@@ -336,7 +372,17 @@ export function TrendSpotterWidget() {
       <div className="mt-5 flex flex-wrap items-center gap-3">
         {!revealed ? (
           <>
-            <button type="button" disabled={!answered} onClick={() => setRevealed(true)} className="btn btn-primary" data-testid="ts-check">
+            <button
+              ref={actionRef}
+              type="button"
+              disabled={!answered}
+              onClick={() => {
+                focusNext.current = "action";
+                setRevealed(true);
+              }}
+              className="btn btn-primary"
+              data-testid="ts-check"
+            >
               Check my answers
             </button>
             {!answered && <span className="t-small text-ink-2">Label all three charts to check.</span>}
@@ -344,9 +390,12 @@ export function TrendSpotterWidget() {
         ) : (
           <>
             <button
+              ref={actionRef}
               type="button"
               className="btn btn-secondary"
+              data-testid="ts-new"
               onClick={() => {
+                focusNext.current = "first";
                 setRound((r) => r + 1);
                 setAnswers([]);
                 setRevealed(false);
@@ -369,7 +418,7 @@ export function LessonWidget({ kind }: { kind: WidgetId }) {
   const cash = useApp((s) => s.cash);
   const positions = useApp((s) => s.positions);
   const prices = useMarket((s) => s.prices);
-  if (kind === "position-size") return <PositionSizeWidget defaultAccount={equityOf(cash, positions, prices)} />;
+  if (kind === "position-size") return <PositionSizeWidget defaultAccount={equityOf(cash, positions, prices)} cash={cash} />;
   if (kind === "reward-risk") return <RewardRiskWidget />;
   return <TrendSpotterWidget />;
 }
