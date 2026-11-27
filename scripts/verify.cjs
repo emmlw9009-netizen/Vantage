@@ -1789,16 +1789,20 @@ async function finish() {
       const last = (await state(p)).chat.at(-1).content;
       check(`coach: ${label} is treated as offline mode, not shown as an answer`, last.length > 40 && !/<html|<!DOCTYPE|Internal Server Error|could not be found/i.test(last), last.slice(0, 80));
       await p.goto(`${BASE}/community`);
-      await p.getByLabel("Post text").fill(`Bad response post ${status}: sizing a trade at 1% risk.`);
+      const postText = `Bad response post ${status}: sizing a trade at 1% risk.`;
+      await p.getByLabel("Post text").fill(postText);
       await p.getByRole("button", { name: "Post", exact: true }).click();
+      // find the post by its text (not posts[0]) and wait for the stored reply; one run in six timed out at 15s with no
+      // detail, so the timeout is longer and the detail now says what the page and storage held
+      const mine = (st) => st.posts.find((x) => x.body === postText);
       const nova = await waitFor(async () => {
         const st = await state(p);
-        const id = st.posts[0]?.id;
-        return (st.comments[id] ?? []).some((cm) => cm.authorId === "u7");
-      }, 15000);
+        return (st.comments[mine(st)?.id] ?? []).some((cm) => cm.authorId === "u7");
+      }, 30000);
       const st2 = await state(p);
-      const reply = (st2.comments[st2.posts[0].id] ?? []).find((cm) => cm.authorId === "u7")?.body ?? "";
-      check(`community: ${label} gets the canned Nova reply, not HTML`, nova && reply.includes("Love that you shared this") && !/<html|<!DOCTYPE|Internal Server Error|could not be found/i.test(reply), reply.slice(0, 80));
+      const reply = (st2.comments[mine(st2)?.id] ?? []).find((cm) => cm.authorId === "u7")?.body ?? "";
+      const why = nova ? "" : ` [post stored: ${!!mine(st2)}, posts[0]: ${(st2.posts[0]?.body ?? "").slice(0, 24)}, "Nova is replying" shown: ${await p.getByText("Nova is replying.").count()}, comments on it: ${(st2.comments[mine(st2)?.id] ?? []).length}]`;
+      check(`community: ${label} gets the canned Nova reply, not HTML`, nova && reply.includes("Love that you shared this") && !/<html|<!DOCTYPE|Internal Server Error|could not be found/i.test(reply), reply.slice(0, 80) + why);
       await c.close();
     }
   });
