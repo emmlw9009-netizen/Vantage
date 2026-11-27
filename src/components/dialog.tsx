@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/format";
 import * as m from "motion/react-m";
 import { useReducedMotion } from "motion/react";
+import { registerDialog } from "@/lib/modal-registry";
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
@@ -12,6 +13,8 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
  * A true modal. It renders in a portal on document.body, marks every other body child `inert` while open
  * (no focus, no clicks, hidden from assistive tech), moves focus inside, keeps Tab cycling inside, and
  * returns focus on close. Escape calls onClose when provided; pass no onClose for a blocking dialog.
+ * While mounted it is listed in lib/modal-registry, so body-level overlays (the cookie banner) hide instead of
+ * sitting inert on top of it.
  * Use `ariaLabel` instead of `title` when the content supplies its own heading.
  */
 export function Dialog({ title, ariaLabel, children, onClose, className, z = "z-[70]" }: { title?: string; ariaLabel?: string; children: React.ReactNode; onClose?: () => void; className?: string; z?: string }) {
@@ -19,6 +22,9 @@ export function Dialog({ title, ariaLabel, children, onClose, className, z = "z-
   const titleId = useId();
   const [host, setHost] = useState<HTMLElement | null>(null);
   const reduce = useReducedMotion();
+
+  // Registered for as long as it is mounted, so overlays outside the dialog (the cookie banner) step aside.
+  useEffect(() => registerDialog(), []);
 
   useEffect(() => {
     const el = document.createElement("div");

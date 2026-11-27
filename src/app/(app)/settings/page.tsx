@@ -8,6 +8,8 @@ import { BRAND } from "@/lib/brand";
 import { LEGAL } from "@/lib/legal";
 import { deleteAllData, downloadExport } from "@/lib/data-controls";
 import { Dialog } from "@/components/dialog";
+import { CookieSettingsButton, useMarketingChoice } from "@/components/cookie-consent";
+import { PIXEL_ID, saveMarketingChoice } from "@/lib/track";
 import { cn } from "@/lib/format";
 
 type Theme = "system" | "light" | "dark";
@@ -38,6 +40,38 @@ function useTheme() {
 const THEMES: readonly (readonly [Theme, string])[] = [["system", "Match my device"], ["light", "Light"], ["dark", "Dark"]];
 
 const btn = "btn btn-secondary";
+
+/** Marketing cookies: the current choice, and one-click withdrawal (GDPR Art. 7(3): as easy to withdraw as to give). */
+function CookieChoices() {
+  const { choice, gpc, ready } = useMarketingChoice();
+  const status = gpc
+    ? "Your browser sends Global Privacy Control, so marketing cookies are off and Vantage will not offer them."
+    : choice === "granted"
+      ? "Marketing cookies are on. The Meta Pixel measures which pages bring people to Vantage."
+      : choice === "denied"
+        ? "Marketing cookies are off. Only what the app needs to work is saved."
+        : "You haven't chosen. Marketing cookies stay off until you allow them.";
+  return (
+    <section className="mt-10 divide-y divide-rule border-t border-rule-strong" aria-labelledby="cookies-h">
+      <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+        <div className="min-w-0 max-w-md">
+          <h2 id="cookies-h" className="t-h2">Cookies</h2>
+          <p className="mt-1 text-sm text-ink-2" data-testid="cookie-choice-status" aria-live="polite">
+            {ready ? status : " "}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {ready && !gpc && choice === "granted" && (
+            <button className={btn} onClick={() => saveMarketingChoice("denied")} data-testid="cookie-withdraw">
+              Turn off marketing cookies
+            </button>
+          )}
+          <CookieSettingsButton className={btn} />
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function SettingsPage() {
   const consent = useApp((s) => s.profile.consent);
@@ -84,7 +118,7 @@ export default function SettingsPage() {
               <p className="mt-0.5 break-all text-sm text-ink-2" data-testid="invite-link">
                 /?ref={handle}
               </p>
-              <p className="mt-1 text-sm text-ink-2">Share it with a friend who wants to practice. It only tells us which link they used.</p>
+              <p className="mt-1 text-sm text-ink-2">Share it with a friend who wants to practice. When they open it, their browser notes your invite code. Nothing is sent to us, and there are no rewards yet.</p>
             </div>
             <button onClick={copyInvite} className={btn}>
               Copy invite link
@@ -118,13 +152,15 @@ export default function SettingsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 py-4">
           <div className="min-w-0 max-w-md">
             <h3 className="font-semibold">Delete all my data</h3>
-            <p className="text-sm text-ink-2">Permanently erases everything saved in this browser, including your profile and your agreement record, and takes you back to the start. This cannot be undone. When the app reloads it creates a fresh set of simulated prices, which holds no personal data.</p>
+            <p className="text-sm text-ink-2">Permanently erases everything saved in this browser, including your profile{PIXEL_ID ? ", your agreement record and your cookie choice" : " and your agreement record"}, and takes you back to the start. This cannot be undone. When the app reloads it creates a fresh set of simulated prices, which holds no personal data.</p>
           </div>
           <button onClick={() => setDialog("delete")} className="btn btn-danger">
             Delete all my data
           </button>
         </div>
       </section>
+
+      {PIXEL_ID && <CookieChoices />}
 
       <section className="mt-10 divide-y divide-rule border-t border-rule-strong" aria-labelledby="practice-h">
         <div className="flex flex-wrap items-center justify-between gap-3 py-4">

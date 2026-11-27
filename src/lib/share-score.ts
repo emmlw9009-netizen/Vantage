@@ -1,3 +1,5 @@
+import { TICKER_MAP } from "./market-data";
+
 /** Share cards carry the process score only: no P&L, no returns. Query values are validated before anything renders. */
 export interface ShareScore {
   score: number;
@@ -17,14 +19,23 @@ export function shareScorePath(s: ShareScore) {
 type Param = string | string[] | undefined;
 const one = (v: Param) => (Array.isArray(v) ? v[0] : v);
 
-/** Defaults are safe examples; the label is always derived from the score so a crafted link cannot show a mismatch. */
-export function parseShareScore(sp: Record<string, Param>): ShareScore & { valid: boolean } {
-  const n = Number(one(sp.s));
-  const valid = Number.isFinite(n) && n >= 0 && n <= 100;
-  const score = valid ? Math.round(n) : 88;
+/**
+ * Validates a share link. `valid` is false for a missing or out-of-range score (including the bare /share/score):
+ * pages then show a neutral "what is a process score" card with no number, never an invented one.
+ * The label is always derived from the score, so a crafted link cannot show a mismatch, and the symbol must be one of
+ * the simulator's tickers (anything else drops the symbol line).
+ */
+export function parseShareScore(sp: Record<string, Param>): ShareScore & { valid: boolean; knownSymbol: boolean } {
+  const raw = (one(sp.s) ?? "").trim();
+  const n = /^\d{1,3}$/.test(raw) ? Number(raw) : NaN;
+  const valid = Number.isInteger(n) && n >= 0 && n <= 100;
+  const score = valid ? n : 0;
   const label = score >= 85 ? "Disciplined" : score >= 70 ? "Solid" : score >= 50 ? "Needs work" : "High risk";
-  const sym = (one(sp.sym) ?? "").toUpperCase();
-  const symbol = /^[A-Z.]{1,6}$/.test(sym) ? sym : "SPY";
+  const sym = (one(sp.sym) ?? "").trim();
+  const knownSymbol = Object.prototype.hasOwnProperty.call(TICKER_MAP, sym);
   const side = one(sp.side) === "sell" ? "sell" : "buy";
-  return { score, label, symbol, side, valid };
+  return { score, label, symbol: knownSymbol ? sym : "", side, valid, knownSymbol };
 }
+
+/** "Bought NVDA", or "A simulated buy" when the link carries no known symbol. */
+export const tradeLine = (c: { side: "buy" | "sell"; symbol: string }) => (c.symbol ? `${c.side === "buy" ? "Bought" : "Sold"} ${c.symbol}` : `A simulated ${c.side}`);

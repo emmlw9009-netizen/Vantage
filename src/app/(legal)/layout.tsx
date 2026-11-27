@@ -3,6 +3,8 @@ import { BRAND } from "@/lib/brand";
 import { BrandLockup } from "@/components/brand";
 import { FOOTER_DISCLAIMER } from "@/lib/legal";
 import { LegalNav } from "@/components/legal-nav";
+import { CookieSettingsButton } from "@/components/cookie-consent";
+import { PIXEL_ID } from "@/lib/track";
 
 /** Public, server-rendered legal pages: no app shell, no consent gate, so anyone can read them before agreeing. */
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
@@ -22,7 +24,10 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
         <LegalNav />
         <main id="main" className="min-w-0">
           {children}
-          <p className="mt-16 max-w-[66ch] border-t border-rule pt-4 font-sans t-small text-ink-2">{FOOTER_DISCLAIMER}</p>
+          <footer className="mt-16 max-w-[66ch] border-t border-rule pt-4 font-sans t-small text-ink-2">
+            <p>{FOOTER_DISCLAIMER}</p>
+            {PIXEL_ID && <CookieSettingsButton className="link mt-1 inline-flex min-h-10 items-center" />}
+          </footer>
         </main>
       </div>
     </div>
