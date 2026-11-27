@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
+import { publicPageMeta } from "@/lib/seo";
 import { COURSE, ALL_LESSONS } from "@/lib/course";
 import { PublicFooter, PublicHeader } from "@/components/public-chrome";
 
-export const metadata: Metadata = {
-  title: `Free investing lessons for beginners | ${BRAND.name}`,
-  description: `${ALL_LESSONS.length} short, free lessons on position sizing, stop-losses, reward to risk and the habits that keep beginners in the game. Educational only, not investment advice.`,
-  alternates: { canonical: "/lessons" },
-  openGraph: { type: "website", title: `Free investing lessons for beginners | ${BRAND.name}`, url: "/lessons", images: [{ url: "/brand/og.png", width: 1200, height: 630 }] },
-};
+export const metadata: Metadata = publicPageMeta({ title: `Free investing lessons for beginners | ${BRAND.name}`, description: `${ALL_LESSONS.length} short, free lessons on position sizing, stop-losses, reward to risk and the habits that keep beginners in the game. Educational only, not investment advice.`, path: "/lessons" });
 
 export default function LessonsIndex() {
   return (

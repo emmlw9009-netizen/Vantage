@@ -18,11 +18,21 @@ npm run dev                  # http://localhost:3000
 ```
 Without a key the coach runs in **offline mode** (rule-based reviews and canned answers), so everything still works.
 
+### Environment variables
+| Variable | Needed | What it does |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Optional | Turns on the AI coach. Server only. |
+| `COACH_MODEL` | Optional | Overrides the coach model (default `claude-opus-5-5`). |
+| `NEXT_PUBLIC_SITE_URL` | **Every production build** | Your public origin, for example `https://vantage.example`. Used at build time for canonical links, Open Graph images and JSON-LD on static pages. On Vercel the production domain is used when it is empty. Without it, `next build` prints a warning and static pages carry the placeholder `https://next-public-site-url-not-set.invalid`; `robots.txt`, `sitemap.xml` and share pages use the request's own host. Nothing falls back to localhost in a production build. |
+| `NEXT_PUBLIC_META_PIXEL_ID` | Optional | Meta Pixel. Empty means no marketing cookies, no banner and no Cookie settings control. When set, the Pixel loads only after "Allow marketing cookies", never under Global Privacy Control, and can be withdrawn under Cookie settings (footer, phone menu, Settings). Bump `termsVersion` in `src/lib/legal.ts` when you turn it on, because the privacy policy changes. |
+
 ## Verify
 ```bash
 npm run build && npm start   # terminal 1
-npm run verify               # terminal 2: 36 end-to-end checks + screenshots in ./verify-shots
+npm run verify               # terminal 2: every end-to-end check + screenshots in ./verify-shots
 ```
+
+`BASE_URL` points verify at another server (everything it fetches goes there). verify also builds a second copy of the app with a fake Pixel ID in a temp folder (once per source change, about 30 seconds) to test the cookie consent flows, with every Meta request answered locally. Set `PIXEL_BASE_URL` to use an already-running Pixel build instead. Each group of checks is isolated: a crash or an 8-minute stall (`VERIFY_SECTION_TIMEOUT_MS`) fails that group by name and the run still prints its summary.
 
 ## Working on it with Claude Code
 See `CLAUDE.md` for the architecture map and the agent hierarchy (`.claude/agents/`): Opus plans and reviews, Sonnet agents build, and a Haiku agent runs the verification loop.

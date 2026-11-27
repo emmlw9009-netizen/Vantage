@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { BRAND } from "@/lib/brand";
 import { ALL_LESSONS, LESSON_MAP, moduleOf } from "@/lib/course";
 import { abs } from "@/lib/site";
+import { publicPageMeta } from "@/lib/seo";
 import { MarkGlyph } from "@/components/marks";
 import { PublicFooter, PublicHeader } from "@/components/public-chrome";
 import { PositionSizeWidget, RewardRiskWidget, TrendSpotterWidget } from "@/components/lesson-widgets";
@@ -21,13 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!l) return {};
   const title = `${l.title} | ${BRAND.name} lessons`;
   const description = `${l.summary} A ${l.minutes}-minute lesson with key takeaways. Educational only, not investment advice.`;
-  return {
-    title,
-    description,
-    alternates: { canonical: `/lessons/${slug}` },
-    openGraph: { type: "article", title, description, url: `/lessons/${slug}`, images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: `${BRAND.name}: ${BRAND.tagline}` }] },
-    twitter: { card: "summary_large_image", title, description, images: ["/brand/og.png"] },
-  };
+  return publicPageMeta({ title, description, path: `/lessons/${slug}`, type: "article" });
 }
 
 export default async function PublicLesson({ params }: Props) {

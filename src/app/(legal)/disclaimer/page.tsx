@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
+import { publicPageMeta } from "@/lib/seo";
 import { LEGAL } from "@/lib/legal";
 import { LegalDoc, S, Summary } from "@/components/legal-doc";
 
-export const metadata: Metadata = { title: `Investment and simulation disclaimer | ${BRAND.name}` };
+export const metadata: Metadata = publicPageMeta({ title: `Investment and simulation disclaimer | ${BRAND.name}`, description: "Vantage is an educational trading simulator: prices and news are generated, results are hypothetical, and nothing here is investment advice.", path: "/disclaimer" });
 
 export default function Disclaimer() {
   return (
