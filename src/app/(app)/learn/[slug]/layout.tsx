@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { BRAND } from "@/lib/brand";
-import { LESSON_MAP,  l.slug })):ALL_LESSONS } from "@/lib/course";
+import { ALL_LESSONS, LESSON_MAP } from "@/lib/course";
+
+export const dynamicParams = false;
+export function generateStaticParams() {
+  return ALL_LESSONS.map((l) => ({ slug: l.slug }));
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -10,9 +15,4 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return children;
-}
-
-export const dynamicParams = false;
-export function generateStaticParams() {
-  return ALL_LESSONS.map((l) => ({ slug;
 }

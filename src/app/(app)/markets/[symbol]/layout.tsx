@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { BRAND } from "@/lib/brand";
-import { TICKER_MAP,  t.symbol })):TICKERS } from "@/lib/market-data";
+import { TICKERS, TICKER_MAP } from "@/lib/market-data";
+
+export const dynamicParams = false;
+export function generateStaticParams() {
+  return TICKERS.map((t) => ({ symbol: t.symbol }));
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ symbol: string }> }): Promise<Metadata> {
   const { symbol } = await params;
@@ -10,9 +15,4 @@ export async function generateMetadata({ params }: { params: Promise<{ symbol: s
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return children;
-}
-
-export const dynamicParams = false;
-export function generateStaticParams() {
-  return TICKERS.map((t) => ({ symbol;
 }
