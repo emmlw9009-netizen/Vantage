@@ -42,3 +42,6 @@ next-env.d.ts
 verify-shots/
 !.env.example
 .superpowers/
+
+# Claude Artifact preview check screenshots
+claude-preview-shots/

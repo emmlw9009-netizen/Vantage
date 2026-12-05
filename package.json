@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "verify": "node scripts/verify.cjs"
+    "verify": "node scripts/verify.cjs",
+    "preview:claude": "node scripts/build-claude-preview.mjs && node scripts/preview-check.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.13.0",
