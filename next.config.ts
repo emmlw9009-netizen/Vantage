@@ -1,8 +1,11 @@
 import type { NextConfig } from "next";
 
+// Preview-only build: a static copy of the site to view inside Claude. The AI coach routes are left out, so Nova uses its offline playbook.
 const nextConfig: NextConfig = {
-  // the share-card route reads its fonts from disk at render time: make sure deploy bundles include them
-  outputFileTracingIncludes: { "/share/score/card": ["./src/assets/fonts/**/*"] },
+  output: "export",
+  trailingSlash: true,
+  images: { unoptimized: true },
+  assetPrefix: "/nx",
 };
 
 export default nextConfig;
