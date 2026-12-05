@@ -75,6 +75,38 @@ export function track(event: TrackEvent, props?: Record<string, unknown>) {
     if (readMarketingChoice() !== "granted") return;
     loadPixel();
     const standard = event === "CompleteRegistration";
-    window.fbq?.(standard ? "track" : "trackCustom", event, sanitizeProps(props));
+    // one id for the Pixel event and its Conversions API twin, so Meta counts the event once
+    const eventId = newEventId();
+    window.fbq?.(standard ? "track" : "trackCustom", event, sanitizeProps(props), { eventID: eventId });
+    sendServerEvent(event, props, eventId);
+  } catch {}
+}
+
+function newEventId(): string {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  } catch {}
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+/**
+ * Mirrors a Pixel event to our server, which forwards it to the Meta Conversions API (src/app/api/track/route.ts)
+ * when META_CAPI_ACCESS_TOKEN is set. Reached only from track(), after the consent check above and only when the
+ * Pixel actually started on this page. Never under Global Privacy Control (the server checks Sec-GPC as well).
+ * Carries no identifiers: the server adds hashed ones itself for signed-in members.
+ * TODO(merge with fix/r6-tasks12): its `allowed()` gate (effectiveChoice() === "granted") already covers GPC; keep
+ * this check anyway, it costs nothing.
+ */
+function sendServerEvent(event: TrackEvent, props: Record<string, unknown> | undefined, eventId: string) {
+  try {
+    if (typeof window === "undefined" || !window.fbq || typeof fetch !== "function") return;
+    if (typeof navigator !== "undefined" && (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true) return;
+    void fetch("/api/track", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ event, eventId, props: sanitizeProps(props), consent: "granted", url: location.pathname }),
+      keepalive: true,
+      credentials: "same-origin",
+    }).catch(() => {});
   } catch {}
 }

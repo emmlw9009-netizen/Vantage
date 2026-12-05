@@ -4,6 +4,8 @@ import "@fontsource-variable/literata/opsz.css";
 import "@fontsource-variable/literata/opsz-italic.css";
 import { BRAND } from "@/lib/brand";
 import { CookieConsent } from "@/components/cookie-consent";
+import { ConfigProvider } from "@/components/runtime-config";
+import { publicConfig } from "@/lib/integrations";
 import "./globals.css";
 
 const DESCRIPTION = "Practice investing in a simulated market with $100,000 in practice money. Nova, an AI coach, checks every trade. Educational only, not investment advice.";
@@ -52,8 +54,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-dvh antialiased">
-        {children}
-        <CookieConsent />
+        {/* which integrations are switched on, as booleans only (all off without keys: the app as it always was) */}
+        <ConfigProvider value={publicConfig()}>
+          {children}
+          <CookieConsent />
+        </ConfigProvider>
       </body>
     </html>
   );

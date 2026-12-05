@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { COACH_MODEL, REVIEW_SCHEMA, REVIEW_SYSTEM, hasClaudeCredentials } from "@/lib/coach-prompt";
+import { checkAiLimit } from "@/lib/server/ai-limit";
 
 export const runtime = "nodejs";
 
@@ -14,6 +15,9 @@ export async function POST(req: Request) {
   const { aiNoticeAck, ...payload } = parsed;
   // Defence in depth: never forward data to the AI provider without the client's confirmation that the data notice was acknowledged.
   if (aiNoticeAck !== true) return Response.json({ error: "ai_notice_required" }, { status: 400 });
+  // per-member server-side limit when accounts are configured; over it, the app shows the rules-engine review
+  const limited = await checkAiLimit(req, "review");
+  if (limited) return limited;
   const client = new Anthropic();
 
   try {

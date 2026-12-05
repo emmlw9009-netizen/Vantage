@@ -4,14 +4,15 @@
  *
  * Where the plan comes from: `profile.plan` in the app store, written only by `setPlan(plan, source)`. Today the source
  * is "test" (a free preview, because payments are not live). When Stripe arrives (Task 11) a signature-verified webhook
- * sets the plan on the server and the client calls `setPlan(serverPlan, "server")`; nothing in this file changes, and
- * `canPreviewInTestMode()` turns the test-mode switch off.
+ * sets the plan on the server and the client calls `setPlan(serverPlan, "server")` (src/components/account-sync.tsx), and
+ * `canPreviewInTestMode()` turns the test-mode switch off once `paymentsLive()`.
  *
  * Daily limits are counted from a log of what was used today (see `usedToday`), not from a counter that is reset by a
  * timer: the count is always "entries stamped with today's local date", so it resets at local midnight by itself and two
  * tabs merge their logs by id (store/merge.ts) without losing or double-counting anything.
  */
 import { COURSE } from "./course";
+import { runtimeConfig } from "./runtime-config";
 
 export type PlanId = "free" | "premium" | "elite";
 export const PLAN_IDS: readonly PlanId[] = ["free", "premium", "elite"];
@@ -31,8 +32,13 @@ export type Feature =
   | "learning-plan"
   | "elite-badge";
 
-/** Payments are not live: plans can only be previewed in test mode. Task 11 derives this from the Stripe configuration. */
-export const PAYMENTS_LIVE = false;
+/**
+ * Payments are live when Stripe is configured on the server (Task 11: src/lib/integrations.ts works it out and the
+ * root layout passes it to the browser as a boolean). Until then plans can only be previewed in test mode.
+ */
+export function paymentsLive(): boolean {
+  return runtimeConfig().payments;
+}
 
 export const FREE_TRADES_PER_DAY = 10;
 export const FREE_COACH_PER_DAY = 10;
@@ -251,8 +257,8 @@ export function coachGate(plan: unknown, used: number): { allowed: boolean } {
 /* ---------------- plan changes ---------------- */
 
 /** The free test-mode switch exists only while payments are not live, and never overrides a plan the server set. */
-export function canPreviewInTestMode(source?: PlanSource): boolean {
-  return !PAYMENTS_LIVE && source !== "server";
+export function canPreviewInTestMode(source?: PlanSource, live = paymentsLive()): boolean {
+  return !live && source !== "server";
 }
 
 export function priceLabel(plan: PlanId): string {

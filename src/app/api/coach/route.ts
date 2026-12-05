@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { COACH_MODEL, COACH_SYSTEM, hasClaudeCredentials } from "@/lib/coach-prompt";
+import { checkAiLimit } from "@/lib/server/ai-limit";
 
 export const runtime = "nodejs";
 
@@ -32,6 +33,10 @@ export async function POST(req: Request) {
   if (!messages.length || messages[0].role !== "user") {
     return Response.json({ error: "Conversation must start with a user message." }, { status: 400 });
   }
+  // per-member server-side limit, only when accounts are configured (a no-op otherwise). Over it: 429, and the app
+  // answers from the offline playbook as it does whenever the AI can't be reached.
+  const limited = await checkAiLimit(req, "chat");
+  if (limited) return limited;
 
   const client = new Anthropic();
   const encoder = new TextEncoder();
