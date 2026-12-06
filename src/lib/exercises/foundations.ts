@@ -1,0 +1,390 @@
+import type { LessonNodeContent, ChartSpec } from "@/lib/game/types";
+
+/** Illustrative closing prices for an example stock. Not real data. */
+const EXAMPLE_PULLBACK: ChartSpec = {
+  symbol: "EXMPL",
+  series: [100, 101, 102, 101, 100, 99, 98.5, 98, 98.5, 100, 101, 102, 103, 104, 103, 102, 101, 100, 98.2, 98, 98.4, 100, 101.5, 103],
+  overlays: [{ type: "hline", y: 103, label: "Example entry", tone: "entry" }],
+};
+
+/** Unit 1: Market foundations. Six lesson nodes (T3a). */
+export const FOUNDATIONS: LessonNodeContent[] = [
+  {
+    nodeId: "foundations-1",
+    lessonSlug: "what-is-a-stock",
+    screens: [
+      {
+        id: "foundations-1.1", kind: "teach",
+        prompt: "A share is a slice of a real business",
+        body: "When you buy one share of a company like Apple, you own a tiny fraction of it: its factories, its cash, its brand and, most importantly, its future profits. Big public companies have billions of shares, so one share is a very small slice. It is still a real claim on a real business.",
+      },
+      {
+        id: "foundations-1.2", kind: "choice",
+        prompt: "What do you own when you buy one share of a company?",
+        options: ["A tiny fraction of the business", "A loan you made to the company", "A coupon for its products", "Nothing, it is just a number"],
+        answer: 0,
+        why: "A share is partial ownership: a small but real claim on the company and its future profits.",
+      },
+      {
+        id: "foundations-1.3", kind: "true-false",
+        prompt: "True or false?",
+        statement: "Big companies have billions of shares, so one share is not a real claim on the business.",
+        answer: false,
+        why: "One share is a very small slice, but it is still a real claim on a real business.",
+      },
+      {
+        id: "foundations-1.4", kind: "teach",
+        prompt: "Where shares come from, and where they go",
+        body: "Companies sell shares to raise money to grow. That first sale is called the IPO. After it, shares trade between investors on an exchange. The company is not involved in your trade. You are buying from another investor who wants to sell.",
+      },
+      {
+        id: "foundations-1.5", kind: "match",
+        prompt: "Match each word to its meaning",
+        pairs: [
+          ["Share", "A small slice of ownership in a company"],
+          ["IPO", "A company's first sale of shares to raise money"],
+          ["Exchange", "A marketplace where investors trade shares"],
+          ["Investor", "A person who buys and sells shares with others"],
+        ],
+        why: "Shares are ownership slices, sold first in an IPO, then traded between investors on an exchange.",
+      },
+      {
+        id: "foundations-1.6", kind: "order",
+        prompt: "Put the life of a share in order",
+        items: ["A company sells shares in its IPO to raise money", "The shares start trading on an exchange", "Investors buy and sell them with each other"],
+        why: "The IPO comes first. After that, ownership moves between investors, not back through the company.",
+      },
+      {
+        id: "foundations-1.7", kind: "true-false",
+        prompt: "True or false?",
+        statement: "After the IPO, the company takes part in each trade between investors.",
+        answer: false,
+        why: "After the first sale, trades are between investors. The company is not involved.",
+      },
+    ],
+  },
+  {
+    nodeId: "foundations-2",
+    lessonSlug: "what-is-a-stock",
+    screens: [
+      {
+        id: "foundations-2.1", kind: "teach",
+        prompt: "Price follows two different things",
+        body: "In the long run, a stock follows the business's earnings. If a company makes more money every year, its shares tend to become worth more. In the short run, prices move on expectations: news, interest rates, fear and excitement. Those short-term swings are what you see on a screen day to day.",
+      },
+      {
+        id: "foundations-2.2", kind: "choice",
+        prompt: "In the short run, what mostly moves a stock's price?",
+        options: ["Expectations, news and emotion", "The company's yearly earnings alone", "The number of employees", "The color of the logo"],
+        answer: 0,
+        why: "Short term, prices move on expectations such as news, interest rates, fear and excitement.",
+      },
+      {
+        id: "foundations-2.3", kind: "true-false",
+        prompt: "True or false?",
+        statement: "The price and the value of a business are always exactly the same thing.",
+        answer: false,
+        why: "Price is what people will pay today. Value is what the business will earn over time.",
+      },
+      {
+        id: "foundations-2.4", kind: "teach",
+        prompt: "Two ways a share can reward its owner",
+        body: "A share can reward its owner in two ways: price appreciation (selling higher than you bought) and dividends (cash a company pays shareholders out of profits). Neither is certain, and prices can fall. In the simulator, KO and JNJ pay meaningful dividends, while NVDA barely does.",
+        visual: { type: "facts", rows: [{ label: "KO (simulator)", value: "Meaningful dividend" }, { label: "JNJ (simulator)", value: "Meaningful dividend" }, { label: "NVDA (simulator)", value: "Barely pays one" }] },
+      },
+      {
+        id: "foundations-2.5", kind: "match",
+        prompt: "Match each term to its meaning",
+        pairs: [
+          ["Price", "What people will pay for the share today"],
+          ["Value", "What the business will earn over time"],
+          ["Dividend", "Cash a company pays shareholders out of profits"],
+          ["Price appreciation", "Selling a share for more than you paid"],
+        ],
+        why: "Price is today's number, value is long-run earnings. Dividends and price gains are the two ways to be rewarded.",
+      },
+      {
+        id: "foundations-2.6", kind: "choice",
+        prompt: "Which simulator stock pays a meaningful dividend?",
+        options: ["NVDA", "KO", "None of them", "All of them equally"],
+        answer: 1,
+        why: "KO and JNJ pay meaningful dividends in the simulator. NVDA barely does.",
+      },
+      {
+        id: "foundations-2.7", kind: "choice",
+        prompt: "When you buy a share on an exchange, who are you usually buying it from?",
+        options: ["The company itself", "Another investor", "The government", "The exchange"],
+        answer: 1,
+        why: "After the IPO, shares change hands between investors. The company doesn't get your money.",
+      },
+      {
+        id: "foundations-2.8", kind: "choice",
+        prompt: "Over many years, what drives a stock's price most?",
+        options: ["Daily news headlines", "Social media buzz", "The company's earnings", "The share count"],
+        answer: 2,
+        why: "Headlines move prices day to day. Over years, earnings growth does the heavy lifting.",
+      },
+    ],
+  },
+  {
+    nodeId: "foundations-5",
+    lessonSlug: "how-the-market-moves",
+    screens: [
+      {
+        id: "foundations-5.1", kind: "teach",
+        prompt: "Every stock has two prices",
+        body: "Every stock has a bid, the highest price a buyer will pay right now, and an ask, the lowest price a seller will accept. The gap between them is the spread. Popular stocks like SPY have spreads of a penny. Thinly traded ones can cost you a lot more.",
+      },
+      {
+        id: "foundations-5.2", kind: "choice",
+        prompt: "Using the example quote, what is the spread?",
+        visual: { type: "facts", rows: [{ label: "Bid (example)", value: "$50.00" }, { label: "Ask (example)", value: "$50.04" }] },
+        options: ["$0.02", "$0.04", "$50.04", "$100.04"],
+        answer: 1,
+        why: "The spread is the ask minus the bid: $50.04 minus $50.00 is $0.04.",
+      },
+      {
+        id: "foundations-5.3", kind: "match",
+        prompt: "Match each word to its meaning",
+        pairs: [
+          ["Bid", "The highest price a buyer will pay right now"],
+          ["Ask", "The lowest price a seller will accept"],
+          ["Spread", "The gap between the bid and the ask"],
+          ["Slippage", "The small loss from buying at the ask, selling at the bid"],
+        ],
+        why: "Buyers set the bid, sellers set the ask, and the gap between them is the spread.",
+      },
+      {
+        id: "foundations-5.4", kind: "teach",
+        prompt: "Market orders cross the spread",
+        body: "A market order buys at the ask and sells at the bid. That is why you lose a tiny amount the moment you buy. The slippage you see in this simulator models exactly that. With a one-penny spread the cost is tiny. With a wide spread it can add up.",
+      },
+      {
+        id: "foundations-5.5", kind: "true-false",
+        prompt: "True or false?",
+        statement: "A market order to buy is filled at the ask price.",
+        answer: true,
+        why: "A market buy takes the lowest price a seller will accept, which is the ask.",
+      },
+      {
+        id: "foundations-5.6", kind: "choice",
+        prompt: "Why do you lose a tiny amount the moment you buy at market?",
+        options: ["You buy at the ask, above the bid", "The exchange charges a secret fee", "Prices always drop after a buy", "The company takes a cut"],
+        answer: 0,
+        why: "You pay the ask, but you could only sell at the lower bid. The gap is the small cost.",
+      },
+      {
+        id: "foundations-5.7", kind: "true-false",
+        prompt: "True or false?",
+        statement: "A thinly traded stock usually has a spread as small as SPY's.",
+        answer: false,
+        why: "Popular stocks like SPY have penny spreads. Thinly traded ones can cost you a lot more.",
+      },
+      {
+        id: "foundations-5.8", kind: "order",
+        prompt: "Put what happens to a market buy in order",
+        items: ["You place a market buy", "It fills at the ask", "The bid sits slightly lower than the ask", "A quick sale would fill at the bid"],
+        why: "You buy at the ask but could only sell at the lower bid. That gap is the spread.",
+      },
+    ],
+  },
+  {
+    nodeId: "foundations-7",
+    lessonSlug: "how-the-market-moves",
+    screens: [
+      {
+        id: "foundations-7.1", kind: "teach",
+        prompt: "Some news moves almost everything",
+        body: "Some news moves the entire market: inflation reports, interest-rate decisions, jobs data. When that happens, most stocks move together. In the simulator's news feed, a macro headline lifts or sinks almost everything, and each stock reacts by a different amount.",
+      },
+      {
+        id: "foundations-7.2", kind: "choice",
+        prompt: "Which of these is a market-wide headline?",
+        options: ["An inflation report", "One company opens a new store", "A new product photo", "A change of CEO at a small firm"],
+        answer: 0,
+        why: "Inflation, interest-rate and jobs news affect the whole market, so most stocks move together.",
+      },
+      {
+        id: "foundations-7.3", kind: "teach",
+        prompt: "Beta and volatility",
+        body: "Beta measures how strongly a stock reacts to the overall market. A beta of 2, like TSLA in our sim, tends to move about twice as much as the market. A beta of 0.5, like KO, about half as much. Volatility is how much a price swings, and swings run both ways.",
+      },
+      {
+        id: "foundations-7.4", kind: "match",
+        prompt: "Match each term to its meaning",
+        pairs: [
+          ["Beta of 2", "Tends to move about twice as much as the market"],
+          ["Beta of 0.5", "Tends to move about half as much as the market"],
+          ["Volatility", "How much a price swings"],
+          ["Macro headline", "News that moves most stocks at once"],
+        ],
+        why: "Beta scales a stock's reaction to the market. Volatility is the size of the swings.",
+      },
+      {
+        id: "foundations-7.5", kind: "true-false",
+        prompt: "True or false?",
+        statement: "High-volatility stocks can move fast in either direction.",
+        answer: true,
+        why: "Big swings cut both ways: a high-volatility stock can gain or lose quickly.",
+      },
+      {
+        id: "foundations-7.6", kind: "choice",
+        prompt: "KO has a beta near 0.5. The market moves 2%. About how far does KO move?",
+        options: ["About 1%", "About 4%", "About 2%", "It does not move"],
+        answer: 0,
+        why: "Beta 0.5 means roughly half the market's move: about 1%.",
+      },
+      {
+        id: "foundations-7.7", kind: "choice",
+        prompt: "A stock has a beta of 2. The market falls 1%. Roughly what happens to the stock?",
+        options: ["Rises 2%", "Falls about 2%", "Falls about 0.5%", "No change"],
+        answer: 1,
+        why: "Beta 2 means about twice the market's move, in the same direction.",
+      },
+      {
+        id: "foundations-7.8", kind: "choice",
+        prompt: "What is the spread?",
+        options: ["The difference between today's high and low", "The gap between the bid and the ask", "The commission your broker charges", "The dividend yield"],
+        answer: 1,
+        why: "The spread is the cost of crossing from buyers to sellers.",
+      },
+    ],
+  },
+  {
+    nodeId: "foundations-8",
+    lessonSlug: "order-types",
+    screens: [
+      {
+        id: "foundations-8.1", kind: "teach",
+        prompt: "Two ways to ask for a price",
+        body: "A market order says fill me now at whatever the price is. It is fast and certain to fill, but you do not control the price. A limit order says fill me only at this price or better. You control the price, but it might never fill.",
+      },
+      {
+        id: "foundations-8.2", kind: "match",
+        prompt: "Match each idea to its order type",
+        pairs: [
+          ["Market order", "Fills now at the going price"],
+          ["Limit order", "Fills only at your price or better"],
+          ["Certain fill, uncertain price", "The market order trade-off"],
+          ["Certain price, uncertain fill", "The limit order trade-off"],
+        ],
+        why: "Market orders give up price control for speed. Limit orders give up certainty of filling for price control.",
+      },
+      {
+        id: "foundations-8.3", kind: "true-false",
+        prompt: "True or false?",
+        statement: "A limit order is certain to fill, as long as you wait long enough.",
+        answer: false,
+        why: "A limit order fills only at your price or better, so it might never fill.",
+      },
+      {
+        id: "foundations-8.4", kind: "choice",
+        prompt: "A stock moves fast and you have a price in mind. Which order stops you chasing?",
+        options: ["Limit order", "Market order", "Neither helps", "Both are identical"],
+        answer: 0,
+        why: "A limit order only fills at your price or better, so you cannot be pulled into a worse price.",
+      },
+      {
+        id: "foundations-8.5", kind: "teach",
+        prompt: "Limit orders keep you from chasing",
+        body: "Use limit orders when you have a specific entry in mind or the stock is moving fast. They stop you from chasing a price that has already run away from you. The trade-off is simple: you may wait, or miss the fill entirely, in exchange for staying in control of the price.",
+      },
+      {
+        id: "foundations-8.6", kind: "true-false",
+        prompt: "True or false?",
+        statement: "With a market order, you control the price you get.",
+        answer: false,
+        why: "A market order fills at whatever the price is right now. You trade control for speed.",
+      },
+      {
+        id: "foundations-8.7", kind: "choice",
+        prompt: "What is the main downside of a limit order?",
+        options: ["It might never fill", "It always costs more", "It fills at the worst price", "It cannot be cancelled"],
+        answer: 0,
+        why: "If the price never reaches your limit, the order simply stays unfilled.",
+      },
+      {
+        id: "foundations-8.8", kind: "chart-spot",
+        prompt: "Example chart, price near $103. Tap where a limit buy waiting for a dip could sit.",
+        chart: {
+          symbol: "EXMPL",
+          series: [100, 101, 102, 101, 100, 99, 98.5, 98, 98.5, 100, 101, 102, 103, 104, 103, 102, 101, 100, 98.2, 98, 98.4, 100, 101.5, 103],
+          overlays: [{ type: "hline", y: 103, label: "Example price", tone: "level" }],
+        },
+        regions: [
+          { id: "dip", x0: 0, x1: 23, y0: 99.5, y1: 101, label: "A dip to around $100" },
+          { id: "at-price", x0: 0, x1: 23, y0: 102.7, y1: 103.3, label: "At the price, around $103" },
+          { id: "above", x0: 0, x1: 23, y0: 105, y1: 107, label: "Above the price, around $106" },
+        ],
+        answer: "dip",
+        why: "A limit buy sits below the price and fills only if the stock dips down to it.",
+      },
+    ],
+  },
+  {
+    nodeId: "foundations-9",
+    lessonSlug: "order-types",
+    screens: [
+      {
+        id: "foundations-9.1", kind: "teach",
+        prompt: "Two planned exits",
+        body: "A stop order sits below the price and turns into a sell if the stock falls to it. It is your pre-planned exit if you are wrong. A take-profit is a limit sell above the price, your pre-planned exit if you are right. Both are decided before the pressure of a live trade.",
+      },
+      {
+        id: "foundations-9.2", kind: "match",
+        prompt: "Match each term to its meaning",
+        pairs: [
+          ["Stop order", "A sell that triggers if the price falls to it"],
+          ["Take-profit", "A limit sell above the price"],
+          ["Bracket order", "An entry with a stop and a take-profit attached"],
+          ["One cancels other", "When one exit fills, the other is cancelled"],
+        ],
+        why: "A bracket pairs a stop (if wrong) with a take-profit (if right). One filling cancels the other.",
+      },
+      {
+        id: "foundations-9.3", kind: "chart-spot",
+        prompt: "Example chart. Tap where a take-profit sell would sit.",
+        chart: EXAMPLE_PULLBACK,
+        regions: [
+          { id: "above", x0: 0, x1: 23, y0: 105.5, y1: 108, label: "Above the price, around $107" },
+          { id: "at-entry", x0: 0, x1: 23, y0: 102.5, y1: 103.5, label: "Right at the entry, around $103" },
+          { id: "below", x0: 0, x1: 23, y0: 95, y1: 97.8, label: "Below the price, near the $98 lows" },
+        ],
+        answer: "above",
+        why: "A take-profit is a limit sell above the price: your planned exit if the trade works.",
+      },
+      {
+        id: "foundations-9.4", kind: "teach",
+        prompt: "Put both on one entry: a bracket",
+        body: "Put a stop and a take-profit on one entry and you have a bracket order. When one leg fills, the other is cancelled automatically. That is how you decide calmly in advance instead of emotionally in the moment. Professionals decide their exit before they enter, and a bracket makes the system enforce it.",
+      },
+      {
+        id: "foundations-9.5", kind: "order",
+        prompt: "Put the bracket steps in order",
+        items: ["Decide your stop and take-profit before entering", "Place the entry with both exits attached", "One exit fills", "The other exit is cancelled automatically"],
+        why: "Plan both exits first. Once one fills, the system cancels the other for you.",
+      },
+      {
+        id: "foundations-9.6", kind: "true-false",
+        prompt: "True or false?",
+        statement: "For a buy, a stop order sits above the current price.",
+        answer: false,
+        why: "A stop sits below the price and sells if the stock falls to it. It is your exit if you are wrong.",
+      },
+      {
+        id: "foundations-9.7", kind: "choice",
+        prompt: "You want to buy NVDA, but only if it dips to $180. Which order?",
+        options: ["Market buy", "Limit buy at $180", "Stop sell at $180", "Take-profit at $180"],
+        answer: 1,
+        why: "A limit buy fills only at $180 or lower.",
+      },
+      {
+        id: "foundations-9.8", kind: "choice",
+        prompt: "In a bracket order, what happens when the stop-loss fills?",
+        options: ["The take-profit stays open", "The take-profit is cancelled", "A new buy order is placed", "Nothing"],
+        answer: 1,
+        why: "The legs are one-cancels-other. Once you're out, the other exit isn't needed.",
+      },
+    ],
+  },
+];
