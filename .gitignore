@@ -43,3 +43,4 @@ verify-shots/
 !.env.example
 .superpowers/
 claude-preview-shots/
+claude-preview/
