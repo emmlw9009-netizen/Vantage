@@ -42,3 +42,4 @@ next-env.d.ts
 verify-shots/
 !.env.example
 .superpowers/
+claude-preview-shots/
