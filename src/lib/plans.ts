@@ -86,7 +86,8 @@ export interface Plan {
   popular?: boolean;
 }
 
-const FREE_LESSONS = COURSE.slice(0, FREE_MODULES).reduce((n, m) => n + m.lessons.length, 0);
+/** Lessons in the free modules: the app and the public lesson pages carry their full text. */
+export const FREE_LESSONS = COURSE.slice(0, FREE_MODULES).reduce((n, m) => n + m.lessons.length, 0);
 const ALL_LESSON_COUNT = COURSE.reduce((n, m) => n + m.lessons.length, 0);
 
 export const PLANS: Record<PlanId, Plan> = {
@@ -152,7 +153,7 @@ export const COMPARISON: { group: string; rows: ComparisonRow[] }[] = [
   {
     group: "Learning",
     rows: [
-      { label: "Lessons in the app, with quizzes and missions", note: "Every lesson's text is also free to read on our public lessons pages.", values: { free: `Modules 1 and 2 (${FREE_LESSONS})`, premium: `All ${ALL_LESSON_COUNT}`, elite: `All ${ALL_LESSON_COUNT}` } },
+      { label: "Lessons in the app, with quizzes and missions", note: "Lessons in modules 1 and 2 are also free to read on our public lessons pages; later lessons show their introduction there.", values: { free: `Modules 1 and 2 (${FREE_LESSONS})`, premium: `All ${ALL_LESSON_COUNT}`, elite: `All ${ALL_LESSON_COUNT}` } },
       { label: "Interactive tools in lessons", note: "The position size and reward to risk calculators are also free on our website.", values: { free: false, premium: true, elite: true } },
       { label: "Personal learning plan", values: { free: false, premium: false, elite: true } },
     ],

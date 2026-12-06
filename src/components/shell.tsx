@@ -18,6 +18,8 @@ import { Dialog } from "./dialog";
 import { MotionProvider } from "./motion/provider";
 import { BrandLockup } from "./brand";
 import { FOOTER_DISCLAIMER } from "@/lib/legal";
+import { CookieSettingsButton } from "./cookie-consent";
+import { PIXEL_ID } from "@/lib/track";
 
 const NAV = [
   { href: "/dashboard", label: "Home" },
@@ -70,7 +72,7 @@ const FOOTER_LINKS = [
   { href: "/disclaimer", label: "Disclaimer" },
 ];
 
-function LegalLinks({ className }: { className?: string }) {
+function LegalLinks({ className, onBeforeCookieSettings }: { className?: string; onBeforeCookieSettings?: () => void }) {
   return (
     <ul className={cn("flex flex-wrap gap-x-4", className)} aria-label="Legal">
       {FOOTER_LINKS.map((l) => (
@@ -80,6 +82,12 @@ function LegalLinks({ className }: { className?: string }) {
           </Link>
         </li>
       ))}
+      {/* only when a Pixel ID is configured (legal report section 2.4: "Cookie settings (if applicable)") */}
+      {PIXEL_ID && (
+        <li>
+          <CookieSettingsButton onBeforeOpen={onBeforeCookieSettings} />
+        </li>
+      )}
     </ul>
   );
 }
@@ -140,7 +148,7 @@ function PhoneMenu({ onClose }: { onClose: () => void }) {
       </div>
       <div className="pt-3 t-small text-ink-2">
         <p>{FOOTER_DISCLAIMER} Not affiliated with or endorsed by any company named.</p>
-        <LegalLinks className="mt-1" />
+        <LegalLinks className="mt-1" onBeforeCookieSettings={onClose} />
       </div>
     </Dialog>
   );
@@ -217,7 +225,9 @@ function TickerSearch({ autoFocus, onDone }: { autoFocus?: boolean; onDone?: () 
 function AccountReadout() {
   const equity = useEquity();
   return (
-    <Link href="/dashboard" className="flex min-h-10 shrink-0 items-center gap-3 rounded-md px-1 hover:bg-well" aria-label="Account value" title="Simulated practice account. Hypothetical results, not real money.">
+    <Link href="/dashboard" className="flex min-h-10 shrink-0 items-center gap-3 rounded-md px-1 hover:bg-well" title="Simulated practice account. Hypothetical results, not real money." data-testid="account-readout">
+      {/* the name is the visible figures plus this prefix, so voice control can say what it sees (WCAG 2.5.3) */}
+      <span className="sr-only">Account value </span>
       <span className="tnum t-wide text-base font-medium">{usd(equity)}</span>
       <Delta ratio={(equity - STARTING_CASH) / STARTING_CASH} size="xs" />
     </Link>
@@ -234,7 +244,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <Providers>
       <MotionProvider>
-        <div className="flex min-h-dvh flex-col">
+        <div className="flex min-h-dvh flex-col" data-app-shell>
           <header className="sticky top-0 z-30 border-b border-rule bg-paper">
             <div className="relative mx-auto flex h-14 max-w-[1264px] items-center gap-3 px-4 lg:gap-8 lg:px-8">
               <Logo />

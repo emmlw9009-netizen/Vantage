@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
+import { publicPageMeta } from "@/lib/seo";
 import { PublicFooter, PublicHeader } from "@/components/public-chrome";
 import { COURSE } from "@/lib/course";
 import { BOX, LOOP_D, TICK_D } from "@/lib/marks-geometry";
@@ -7,6 +9,12 @@ import { HeroMotion } from "@/components/landing/hero-motion";
 import { RecordExample } from "@/components/landing/record-example";
 import { MotionProvider } from "@/components/motion/provider";
 import { Tilt } from "@/components/motion/tilt";
+
+export const metadata: Metadata = publicPageMeta({
+  title: `${BRAND.name}: ${BRAND.tagline}`,
+  description: "Practice investing in a simulated market with $100,000 in practice money. Nova, an AI coach, checks every trade. Educational only, not investment advice.",
+  path: "/",
+});
 
 const CHECKS = [
   { name: "Reason", line: "Write why you're buying and what would prove you wrong." },

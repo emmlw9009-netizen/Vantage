@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
+import { publicPageMeta } from "@/lib/seo";
 import { LEGAL } from "@/lib/legal";
 import { LegalDoc, S, Summary } from "@/components/legal-doc";
 
-export const metadata: Metadata = { title: `Copyright and DMCA policy | ${BRAND.name}` };
+export const metadata: Metadata = publicPageMeta({ title: `Copyright and DMCA policy | ${BRAND.name}`, description: "How to report content that infringes your copyright on Vantage, what a notice must include, counter-notices and repeat infringers.", path: "/copyright" });
 
 export default function Copyright() {
   return (

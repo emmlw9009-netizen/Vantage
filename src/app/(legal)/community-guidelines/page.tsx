@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
+import { publicPageMeta } from "@/lib/seo";
 import { LEGAL } from "@/lib/legal";
 import { LegalDoc, S, Summary } from "@/components/legal-doc";
 
-export const metadata: Metadata = { title: `Community guidelines | ${BRAND.name}` };
+export const metadata: Metadata = publicPageMeta({ title: `Community guidelines | ${BRAND.name}`, description: "The rules for posting in the Vantage practice community: no investment advice, no promotion or pumping, be kind, and how reports and moderation work.", path: "/community-guidelines" });
 
 export default function Guidelines() {
   return (

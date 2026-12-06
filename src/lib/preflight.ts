@@ -35,7 +35,8 @@ export function preflightChecks(i: PreflightInput): PreflightCheck[] {
   const positionPct = ((i.existingQty ?? 0) + qty) * i.entry / equity;
   const thesisLen = [...(i.thesis ?? "").trim()].length; // code points, so one emoji counts once
 
-  const maxByRisk = stopOk ? Math.floor((equity * 0.02) / perShare - 1e-9) : 0;
+  // + 1e-9 matches atMost(): 100,000 at $5 a share is 400 shares at exactly 2%, which the risk check accepts
+  const maxByRisk = stopOk ? Math.floor((equity * 0.02) / perShare + 1e-9) : 0;
   const maxBySize = Math.max(0, Math.floor((equity * 0.25) / i.entry) - (i.existingQty ?? 0));
 
   return [

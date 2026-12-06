@@ -607,6 +607,19 @@ strong {
 
 }
 
+/* ---------------- cookie banner: above the phone tab bar and the desktop status bar inside the app ---------------- */
+.cookie-banner {
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+:root:has([data-app-shell]) .cookie-banner {
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  :root:has([data-app-shell]) .cookie-banner {
+    bottom: calc(var(--statusbar-h) + 12px);
+  }
+}
+
 /* ---------------- landing hero (GSAP, docs/design/direction.md §10.4) ---------------- */
 @media (prefers-reduced-motion: no-preference) {
   [data-hero="pending"] [data-hero-line],

@@ -4,12 +4,13 @@ import "@fontsource-variable/literata/opsz.css";
 import "@fontsource-variable/literata/opsz-italic.css";
 import { BRAND } from "@/lib/brand";
 import { CookieConsent } from "@/components/cookie-consent";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const DESCRIPTION = "Practice investing in a simulated market with $100,000 in practice money. Nova, an AI coach, checks every trade. Educational only, not investment advice.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(SITE_URL),
   title: `${BRAND.name}: ${BRAND.tagline}`,
   description: DESCRIPTION,
   applicationName: BRAND.name,

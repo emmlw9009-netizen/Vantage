@@ -1,17 +1,12 @@
 import type { Metadata } from "next";
 import { BRAND } from "@/lib/brand";
+import { publicPageMeta } from "@/lib/seo";
 import { RewardRiskWidget } from "@/components/lesson-widgets";
 import { ToolPage } from "@/components/tool-page";
 
 const title = `Reward to risk calculator and break-even win rate | ${BRAND.name}`;
 const description = "Free reward to risk calculator. Enter entry, stop and target to see the ratio, a to-scale diagram and the win rate you need to break even. Educational only.";
-export const metadata: Metadata = {
-  title,
-  description,
-  alternates: { canonical: "/tools/reward-risk-calculator" },
-  openGraph: { type: "website", title, description, url: "/tools/reward-risk-calculator", images: [{ url: "/brand/og.png", width: 1200, height: 630 }] },
-  twitter: { card: "summary_large_image", title, description, images: ["/brand/og.png"] },
-};
+export const metadata: Metadata = publicPageMeta({ title, description, path: "/tools/reward-risk-calculator" });
 
 export default function Page() {
   return (

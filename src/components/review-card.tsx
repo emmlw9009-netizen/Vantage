@@ -57,7 +57,7 @@ export function ReviewCard({ trade, compact = false, headingLevel = "h3" }: { tr
   const push = useToast((s) => s.push);
   const shareScore = async () => {
     const url = `${location.origin}${shareScorePath({ score: trade.score, label: scoreLabel(trade.score), symbol: trade.symbol, side: trade.side })}`;
-    track("ShareScore", { score: trade.score, label: scoreLabel(trade.score), symbol: trade.symbol, side: trade.side });
+    track("ShareScore"); // event name only: no score, symbol or side leaves the browser
     try {
       if (typeof navigator.share === "function") {
         await navigator.share({ title: "My Vantage process score", text: "Simulated trade. Educational only, not investment advice.", url });

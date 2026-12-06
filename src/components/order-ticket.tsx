@@ -13,7 +13,7 @@ import { CheckCell, CheckStrip, ScoreLoop, MarkGlyph } from "./marks";
 import { AnimatedNumber } from "./motion/animated-number";
 import { Reveal } from "./motion/transition-panel";
 import type { CheckId, CheckState } from "@/lib/trade-checks";
-import { ceilCent } from "@/lib/money";
+import { ceilCent, formatRewardRisk, toCents } from "@/lib/money";
 import { withWriteLock } from "@/store/sync";
 import { FREE_TRADES_PER_DAY, buysBlocked, tradesLeft } from "@/lib/plans";
 import { Paywall } from "./paywall";
@@ -137,7 +137,8 @@ export function OrderTicket({ symbol, onFilled }: { symbol: string; onFilled?: (
       setError("Set a stop-loss below the entry first. The share count is worked out from it.");
       return;
     }
-    const shares = Math.floor((equity * riskPct * RISK_BUDGET) / (entry - stopN) - 1e-9);
+    // whole cents and +1e-9, like preflight.ts and the calculators, so an exact whole number is never floored down by one
+    const shares = Math.floor((equity * riskPct * RISK_BUDGET) / ((toCents(entry) - toCents(stopN)) / 100) + 1e-9);
     if (shares < 1) {
       setError(`Even 1 share would risk more than ${riskPct * 100}% of your account. Move the stop closer.`);
       return;
@@ -186,8 +187,8 @@ export function OrderTicket({ symbol, onFilled }: { symbol: string; onFilled?: (
     }
     lastFill.current = { at: Date.now(), sig };
     if (res.tradeId) {
-      if (buy && !hadTrade) track("FirstTrade", { symbol });
-      if (buy && stopN && !hadStopBuy) track("FirstTradeWithStopLoss", { symbol });
+      if (buy && !hadTrade) track("FirstTrade"); // event names only: never the symbol, side or amounts
+      if (buy && stopN && !hadStopBuy) track("FirstTradeWithStopLoss");
       setOkMsg(`${buy ? "Bought" : "Sold"} ${q} ${symbol}. Nova is reviewing it.`);
       onFilled?.(res.tradeId);
     } else setOkMsg(`${type === "limit" ? "Limit" : "Stop"} order placed. It fills when ${symbol} reaches ${usd(entry)}.`);
@@ -340,7 +341,7 @@ export function OrderTicket({ symbol, onFilled }: { symbol: string; onFilled?: (
           <Row check={byId.target} show={showChecks}>
             <label className={label} htmlFor="target">
               Take-profit
-              {preview?.metrics.rewardRisk != null && <span className="tnum t-micro text-ink-2">Reward to risk {preview.metrics.rewardRisk.toFixed(1)} : 1</span>}
+              {preview?.metrics.rewardRisk != null && <span className="tnum t-micro text-ink-2">Reward to risk {formatRewardRisk(preview.metrics.rewardRisk)} : 1</span>}
             </label>
             <div className="flex gap-1.5">
               <input id="target" inputMode="decimal" autoComplete="off" placeholder="e.g. +10%" value={target} onChange={(e) => setTarget(e.target.value)} aria-invalid={!!targetP.error} className="field tnum min-w-0 flex-1" maxLength={12} />

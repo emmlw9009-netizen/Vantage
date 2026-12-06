@@ -131,9 +131,9 @@ export default function LessonPage() {
             secondary={{ label: "Back to the course", href: "/learn" }}
             note={
               <>
-                The lesson text is also free to read on the{" "}
-                <Link href={`/lessons/${slug}`} className="link">
-                  public lesson page
+                The lessons in modules 1 and 2 are free, here and on our{" "}
+                <Link href="/lessons" className="link">
+                  public lessons pages
                 </Link>
                 .
               </>

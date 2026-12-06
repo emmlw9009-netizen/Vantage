@@ -4,7 +4,7 @@ import { ImageResponse } from "next/og";
 import { BRAND } from "@/lib/brand";
 import { MONOGRAM_SOLID_D } from "@/lib/brand-mark";
 import { LOOP_D } from "@/lib/marks-geometry";
-import { SHARE_DISCLAIMER, parseShareScore } from "@/lib/share-score";
+import { SHARE_DISCLAIMER, parseShareScore, tradeLine } from "@/lib/share-score";
 
 /**
  * 1200x630 score card for link previews, in the brand's og.png style (public/brand/og.png).
@@ -30,7 +30,7 @@ export async function GET(req: Request) {
   const sp = Object.fromEntries(new URL(req.url).searchParams.entries());
   const c = parseShareScore(sp);
   const [display, text] = await Promise.all([font("archivo-display.ttf"), font("archivo-text.ttf")]);
-  const risk = c.score < 50;
+  const risk = c.valid && c.score < 50;
 
   return new ImageResponse(
     (
@@ -44,17 +44,16 @@ export async function GET(req: Request) {
 
         <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ display: "flex", fontSize: 40, color: INK2 }}>
-              {c.side === "buy" ? "Bought" : "Sold"} {c.symbol} in the simulator
-            </div>
-            <div style={{ display: "flex", marginTop: 12, fontSize: 96, lineHeight: 1, fontFamily: "ArchivoDisplay", color: risk ? RED : INK }}>{c.label}</div>
+            <div style={{ display: "flex", fontSize: 40, color: INK2 }}>{c.valid ? `${tradeLine(c)} in the simulator` : "Simulated trades, graded"}</div>
+            <div style={{ display: "flex", marginTop: 12, fontSize: 96, lineHeight: 1, fontFamily: "ArchivoDisplay", color: risk ? RED : INK }}>{c.valid ? c.label : "Process score"}</div>
             <div style={{ display: "flex", marginTop: 20, fontSize: 30, color: INK2 }}>Process score out of 100. It grades the plan, not the result.</div>
           </div>
           <div style={{ display: "flex", position: "relative", width: 330, height: 220, alignItems: "center", justifyContent: "center" }}>
             <svg width={330} height={220} viewBox="0 0 72 48" style={{ position: "absolute", left: 0, top: 0 }}>
               <path d={LOOP_D} fill="none" stroke={PENCIL} strokeWidth={1.2} strokeLinecap="round" />
             </svg>
-            <div style={{ display: "flex", fontSize: 120, lineHeight: 1, fontFamily: "ArchivoDisplay", color: PENCIL }}>{c.score}</div>
+            {/* three digits at 120px cross the loop's stroke, so 100 is set smaller */}
+            <div style={{ display: "flex", fontSize: c.valid && c.score >= 100 ? 92 : 120, lineHeight: 1, fontFamily: "ArchivoDisplay", color: PENCIL }}>{c.valid ? c.score : "?"}</div>
           </div>
         </div>
 

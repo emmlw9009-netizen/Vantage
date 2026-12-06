@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
+import { publicPageMeta } from "@/lib/seo";
 import { LEGAL } from "@/lib/legal";
 import { LegalDoc, S, Summary } from "@/components/legal-doc";
 
-export const metadata: Metadata = { title: `Terms of service | ${BRAND.name}` };
+export const metadata: Metadata = publicPageMeta({ title: `Terms of service | ${BRAND.name}`, description: "The terms for using Vantage, an educational stock-market simulator for adults 18 and older: practice money only, no investment advice.", path: "/terms" });
 
 export default function Terms() {
   return (

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
+import { publicPageMeta } from "@/lib/seo";
 import { LEGAL } from "@/lib/legal";
 import { LegalDoc, S, Summary } from "@/components/legal-doc";
 
-export const metadata: Metadata = { title: `Accessibility statement | ${BRAND.name}` };
+export const metadata: Metadata = publicPageMeta({ title: `Accessibility statement | ${BRAND.name}`, description: "How Vantage aims to meet WCAG 2.2 AA, what works with a keyboard and screen reader, known gaps, and how to report a barrier.", path: "/accessibility" });
 
 export default function Accessibility() {
   return (

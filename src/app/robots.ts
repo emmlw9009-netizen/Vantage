@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
-import { abs } from "@/lib/site";
+import { siteOrigin } from "@/lib/site";
 
-export default function robots(): MetadataRoute.Robots {
+/** Rendered per request so the Sitemap line names this deployment's own host when NEXT_PUBLIC_SITE_URL is not set. */
+export default async function robots(): Promise<MetadataRoute.Robots> {
   return {
     rules: [{ userAgent: "*", allow: "/", disallow: ["/dashboard", "/markets", "/coach", "/community", "/journal", "/settings", "/learn", "/upgrade", "/debrief", "/api/"] }],
-    sitemap: abs("/sitemap.xml"),
+    sitemap: `${await siteOrigin()}/sitemap.xml`,
   };
 }

@@ -3,6 +3,8 @@ import { BRAND } from "@/lib/brand";
 import { BrandLockup } from "@/components/brand";
 import { LEGAL_PAGES } from "@/lib/legal";
 import { RefCapture } from "@/components/ref-capture";
+import { CookieSettingsButton } from "@/components/cookie-consent";
+import { PIXEL_ID } from "@/lib/track";
 
 /**
  * Header and footer shared by the landing page and every public page (lessons, tools, share cards).
@@ -74,6 +76,11 @@ export function PublicFooter() {
               </Link>
             </li>
           ))}
+          {PIXEL_ID && (
+            <li>
+              <CookieSettingsButton className="link inline-flex min-h-10 items-center t-small" />
+            </li>
+          )}
         </ul>
       </div>
     </footer>

@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BRAND } from "@/lib/brand";
-import { ALL_LESSONS, LESSON_MAP, moduleOf } from "@/lib/course";
+import { ALL_LESSONS, COURSE, LESSON_MAP, moduleOf } from "@/lib/course";
+import { FREE_LESSONS, isFreeModule } from "@/lib/plans";
 import { abs } from "@/lib/site";
+import { publicPageMeta } from "@/lib/seo";
 import { MarkGlyph } from "@/components/marks";
 import { PublicFooter, PublicHeader } from "@/components/public-chrome";
 import { PositionSizeWidget, RewardRiskWidget, TrendSpotterWidget } from "@/components/lesson-widgets";
@@ -20,14 +22,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const l = LESSON_MAP[slug];
   if (!l) return {};
   const title = `${l.title} | ${BRAND.name} lessons`;
-  const description = `${l.summary} A ${l.minutes}-minute lesson with key takeaways. Educational only, not investment advice.`;
-  return {
-    title,
-    description,
-    alternates: { canonical: `/lessons/${slug}` },
-    openGraph: { type: "article", title, description, url: `/lessons/${slug}`, images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: `${BRAND.name}: ${BRAND.tagline}` }] },
-    twitter: { card: "summary_large_image", title, description, images: ["/brand/og.png"] },
-  };
+  const mi = COURSE.findIndex((m) => m.lessons.some((x) => x.slug === slug));
+  const description = isFreeModule(mi)
+    ? `${l.summary} A free ${l.minutes}-minute lesson with key takeaways. Educational only, not investment advice.`
+    : `${l.summary} The introduction to a ${l.minutes}-minute lesson; the full lesson is in the ${BRAND.name} app. Educational only, not investment advice.`;
+  return publicPageMeta({ title, description, path: `/lessons/${slug}`, type: "article" });
 }
 
 export default async function PublicLesson({ params }: Props) {
@@ -38,6 +37,11 @@ export default async function PublicLesson({ params }: Props) {
   const idx = ALL_LESSONS.findIndex((l) => l.slug === slug);
   const next = ALL_LESSONS[idx + 1];
   const prev = ALL_LESSONS[idx - 1];
+  const moduleIndex = COURSE.indexOf(mod);
+  // Owner ruling: the public pages carry the full text of modules 1 and 2 only. Later modules show the title, the
+  // introduction and a call to open the lesson in the app, where it is part of Premium.
+  const teaser = !isFreeModule(moduleIndex);
+  const intro = lesson.sections[0]?.body[0] ?? lesson.summary;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -46,7 +50,7 @@ export default async function PublicLesson({ params }: Props) {
     description: lesson.summary,
     url: abs(`/lessons/${slug}`),
     inLanguage: "en",
-    isAccessibleForFree: true,
+    isAccessibleForFree: !teaser,
     educationalLevel: "Beginner",
     learningResourceType: "Lesson",
     teaches: lesson.keyPoints,
@@ -79,6 +83,31 @@ export default async function PublicLesson({ params }: Props) {
               </p>
             </header>
 
+            {teaser ? (
+              <>
+                <div className="prose-lesson mt-10" data-testid="lesson-teaser">
+                  <p>{intro}</p>
+                </div>
+                <section className="mt-10 border-t border-ink pt-5" aria-labelledby="continue-h" data-testid="lesson-teaser-cta">
+                  <h2 id="continue-h" className="t-h3">
+                    Read the full lesson in the app
+                  </h2>
+                  <p className="mt-2 max-w-[60ch] t-small text-ink-2">
+                    This lesson is in module {moduleIndex + 1}, {mod.title}. The full lesson, with its key takeaways and quiz, is in the {BRAND.name} app, where modules 3 to 6 are part of Premium. The {FREE_LESSONS} lessons in modules 1 and 2 are free to read here and in the app.
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    <Link href={`/learn/${slug}`} className="btn btn-primary">
+                      Open this lesson in the app
+                    </Link>
+                    <Link href="/pricing" className="btn btn-secondary">
+                      See plans
+                    </Link>
+                  </div>
+                  <p className="mt-3 t-micro text-ink-2">Starting in the app is free and needs no card.</p>
+                </section>
+              </>
+            ) : (
+              <>
             <div className="prose-lesson mt-10 space-y-10">
               {lesson.sections.map((s) => (
                 <section key={s.heading}>
@@ -130,6 +159,8 @@ export default async function PublicLesson({ params }: Props) {
                 </p>
               )}
             </section>
+              </>
+            )}
 
             <nav aria-label="More lessons" className="mt-14 grid grid-cols-1 gap-x-8 border-t border-rule-strong sm:grid-cols-2">
               {prev ? (

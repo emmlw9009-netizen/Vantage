@@ -1,15 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
+import { publicPageMeta } from "@/lib/seo";
 import { COURSE, ALL_LESSONS } from "@/lib/course";
+import { FREE_LESSONS, isFreeModule } from "@/lib/plans";
 import { PublicFooter, PublicHeader } from "@/components/public-chrome";
 
-export const metadata: Metadata = {
-  title: `Free investing lessons for beginners | ${BRAND.name}`,
-  description: `${ALL_LESSONS.length} short, free lessons on position sizing, stop-losses, reward to risk and the habits that keep beginners in the game. Educational only, not investment advice.`,
-  alternates: { canonical: "/lessons" },
-  openGraph: { type: "website", title: `Free investing lessons for beginners | ${BRAND.name}`, url: "/lessons", images: [{ url: "/brand/og.png", width: 1200, height: 630 }] },
-};
+export const metadata: Metadata = publicPageMeta({ title: `Free investing lessons for beginners | ${BRAND.name}`, description: `${ALL_LESSONS.length} short lessons, ${FREE_LESSONS} of them free to read in full, on position sizing, stop-losses, reward to risk and the habits that keep beginners in the game. Educational only, not investment advice.`, path: "/lessons" });
 
 export default function LessonsIndex() {
   return (
@@ -18,7 +15,7 @@ export default function LessonsIndex() {
       <main id="main" className="mx-auto max-w-[1264px] px-4 pb-20 pt-12 lg:px-8 lg:pt-20">
         <h1 className="t-title max-w-[18ch]">Learn the habits before you trade</h1>
         <p className="mt-5 max-w-[56ch] t-lead">
-          {ALL_LESSONS.length} short lessons, free to read. Each one ends in something you can practice in the simulator, with Nova checking your work.
+          {ALL_LESSONS.length} short lessons. The {FREE_LESSONS} in modules 1 and 2 are free to read here in full; the rest open with their introduction and continue in the app. Each one ends in something you can practice in the simulator, with Nova checking your work.
         </p>
         <div className="mt-12 grid grid-cols-1 gap-x-16 gap-y-12 md:grid-cols-2">
           {COURSE.map((m, mi) => (
@@ -30,6 +27,7 @@ export default function LessonsIndex() {
                 </h2>
                 <span className="tnum t-small text-ink-2">{m.lessons.length} lessons</span>
               </div>
+              {!isFreeModule(mi) && <p className="mt-2 t-micro text-ink-2">Introductions here. The full lessons are in the app with Premium.</p>}
               <ol>
                 {m.lessons.map((l) => (
                   <li key={l.slug} className="border-b border-rule">
