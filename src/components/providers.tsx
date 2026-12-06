@@ -14,6 +14,11 @@ import { preflightChecks } from "@/lib/preflight";
 import { analyzeTrade } from "@/lib/analysis";
 import { tradeChecks } from "@/lib/trade-checks";
 import { aiGate, hasCurrentConsent } from "@/lib/ai-notice";
+import * as gameRules from "@/lib/game/rules";
+import { grade } from "@/lib/game/grade";
+import { leagueTable, closeWeek } from "@/lib/game/league";
+import { gameSnapshotNow } from "@/store/game";
+import type { DailyGoal, GameState, SessionResult } from "@/lib/game/types";
 
 const TICK_MS = 2000;
 const inflight = new Set<string>();
@@ -100,11 +105,23 @@ export function Providers({ children }: { children: React.ReactNode }) {
         toast: (t: { title: string; body?: string; tone?: "default" | "good" | "warn" | "risk" }) => void;
         placeOrder: (o: PlaceInput) => Promise<ReturnType<ReturnType<typeof useApp.getState>["placeOrder"]>>;
         noteCoach: () => Promise<{ ok: boolean }>;
+        game: Record<string, (...a: never[]) => unknown>;
       };
     };
     if (!w.__VANTAGE_TEST__) return;
     w.__vantageTest = {
-      modules: { preflightChecks, analyzeTrade, tradeChecks, missionDone },
+      modules: { preflightChecks, analyzeTrade, tradeChecks, missionDone, gameRules, grade, leagueTable, closeWeek },
+      // game mode (T2): the store's game actions through the same cross-tab write lock the UI uses, plus a seeding
+      // helper, so verify can drive sessions, hearts and freezes from two tabs at once. See scripts/verify-game/README.md.
+      game: {
+        finishSession: (r: SessionResult) => withWriteLock(() => useApp.getState().finishSession(r)),
+        loseHeart: (exerciseId: string) => withWriteLock(() => useApp.getState().loseHeart(exerciseId)),
+        openCache: (nodeId: string) => withWriteLock(() => useApp.getState().openCache(nodeId)),
+        reconcile: (now?: number) => withWriteLock(() => useApp.getState().reconcileGame(now)),
+        setDailyGoal: (g: DailyGoal) => withWriteLock(() => useApp.getState().setDailyGoal(g)),
+        seed: (p: Partial<GameState>) => withWriteLock(() => useApp.getState().seedGame(p)),
+        snapshot: (now?: number) => gameSnapshotNow(now),
+      },
       // the same locked paths the ticket and the coach use, so verify can fire them from two tabs at once
       placeOrder: (o) => withWriteLock(() => useApp.getState().placeOrder(o)),
       noteCoach: () => withWriteLock(() => useApp.getState().noteCoachMessage()),
@@ -128,6 +145,19 @@ export function Providers({ children }: { children: React.ReactNode }) {
       }),
     [],
   );
+
+  // game mode: on open and whenever the tab comes back, apply auto-freezes, close finished league weeks, award any
+  // missed process XP and cap the logs (idempotent; under the cross-tab write lock)
+  useEffect(() => {
+    if (!storeReady) return;
+    const run = () => void withWriteLock(() => useApp.getState().reconcileGame()).catch(() => {});
+    run();
+    const onVis = () => {
+      if (!document.hidden) run();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [storeReady]);
 
   // market clock: only the elected visible tab ticks and fills orders; the others follow through storage events
   useEffect(() => {

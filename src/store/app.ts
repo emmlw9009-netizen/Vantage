@@ -6,6 +6,9 @@ import { analyzeTrade, Flag, PortfolioContext } from "@/lib/analysis";
 import { uid, usd } from "@/lib/format";
 import { expectedFill, marketFillPrice } from "@/lib/pricing";
 import { FREE_TRADES_PER_DAY, canPreviewInTestMode, coachGate, orderGate, planOf, stampToday, usedToday, type PlanId, type PlanSource, type UsageStamp } from "@/lib/plans";
+import { addXpEvents, DEFAULT_GAME, migrateV1, reconcile, sanitizeGame, settleCache, settleHeartLoss, settleMission, settleSession, settleTrades, type EngineCtx, type EngineState, type Patch } from "@/lib/game/engine";
+import { DAILY_GOALS, lessonNodeIds, nodeXp, pathStatus, totalXp } from "@/lib/game/rules";
+import type { GameActions, GameState, SessionOutcome, XpEvent } from "@/lib/game/types";
 import { useMarket } from "./market";
 import { useToast } from "./toast";
 import { guardActions, guardedStorage } from "./sync";
@@ -129,7 +132,7 @@ export interface Usage {
   coachLog: UsageStamp[];
 }
 
-interface AppState {
+interface AppState extends GameState, GameActions {
   profile: Profile;
   cash: number;
   positions: Record<string, Position>;
@@ -137,7 +140,8 @@ interface AppState {
   trades: Trade[];
   equityHistory: { t: number; v: number }[];
   watchlist: string[];
-  // learning
+  // learning. `xp` is kept for compatibility but is ALWAYS totalXp(xpLog): every write recomputes it (and merge.ts after
+  // a cross-tab merge). The game fields (xpLog, nodes, hearts, freezes, league…) come from GameState (lib/game/types.ts).
   xp: number;
   completedLessons: Record<string, { at: number; quiz: number }>;
   missions: Record<string, number>;
@@ -170,9 +174,15 @@ interface AppState {
   processPrices: (prices: Record<string, number>) => string[];
   setReview: (tradeId: string, review: CoachReview | null) => void;
   toggleWatch: (symbol: string) => void;
+  /**
+   * The old lesson page's quiz (until T4b retires it): marks the lesson's nodes done with first-completion node XP
+   * (20, +5 for a perfect quiz) and records the lesson. The retired 50/25 lesson bonus is gone.
+   */
   completeLesson: (slug: string, quiz: number) => void;
-  completeMission: (id: string, xp: number) => void;
-  addXp: (n: number) => void;
+  /** Records a mission once, with its course.ts XP as the event `mission:<id>` (the xp argument is ignored). */
+  completeMission: (id: string, xp?: number) => void;
+  /** Test hook only (window.__vantageTest.game.seed): replaces game fields, keeping xp = totalXp(xpLog). */
+  seedGame: (p: Partial<GameState>) => void;
   addPost: (p: Omit<Post, "id" | "at" | "likes" | "authorId">) => string;
   toggleLike: (postId: string) => void;
   reportItem: (id: string) => void;
@@ -207,9 +217,23 @@ const freshAccount = () => ({
   equityHistory: [{ t: Date.now(), v: STARTING_CASH }],
 });
 
+/** Outcomes this tab already returned, by session id (or cache:<nodeId>), so a repeated call returns the same result. */
+const outcomes = new Map<string, SessionOutcome>();
+
+const GAME_KEYS = ["xpLog", "nodes", "heartLog", "freezeLog", "dailyGoal", "achievements", "mistakes", "league", "gameSettings"] as const;
+const pickGame = (s: GameState): Record<string, unknown> => Object.fromEntries(GAME_KEYS.map((k) => [k, s[k]]));
+
 export const useApp = create<AppState>()(
   persist(
     (set, get) => {
+      const ctxOf = (s: AppState): EngineCtx => ({ plan: planOf(s.profile.plan), now: Date.now(), trades: s.trades, positions: s.positions, chat: s.chat });
+      /** Applies an engine patch; any write of xpLog carries xp = totalXp(xpLog). */
+      const apply = (patch: Patch) => {
+        if (!Object.keys(patch).length) return;
+        const p = { ...patch } as Partial<AppState>;
+        if (patch.xpLog) p.xp = totalXp(patch.xpLog);
+        set(p);
+      };
       /** Execute a fill against state. Returns the new trade id. */
       const fill = (order: Order, price: number): string | undefined => {
         const s = get();
@@ -312,13 +336,17 @@ export const useApp = create<AppState>()(
         }
 
         const equity = equityOf(cash, positions, prices);
+        const trades = [trade, ...s.trades].slice(0, 500);
+        // process XP (§11.2) in the same write as the fill: entry buys only, first 3 a day, never for price or P&L
+        const xpPatch = settleTrades(s, trades, Date.now());
         set({
           cash,
           positions,
           orders,
-          trades: [trade, ...s.trades].slice(0, 500),
+          trades,
           equityHistory: [...s.equityHistory, { t: Date.now(), v: equity }].slice(-3000),
           activeDays: s.activeDays.includes(today()) ? s.activeDays : [...s.activeDays, today()],
+          ...(xpPatch.xpLog !== s.xpLog ? { xpLog: xpPatch.xpLog, xp: totalXp(xpPatch.xpLog), freezeLog: xpPatch.freezeLog } : {}),
         });
         return trade.id;
       };
@@ -328,6 +356,7 @@ export const useApp = create<AppState>()(
         ...freshAccount(),
         watchlist: ["SPY", "AAPL", "NVDA", "MSFT", "TSLA"],
         xp: 0,
+        ...DEFAULT_GAME,
         completedLessons: {},
         missions: {},
         activeDays: [],
@@ -442,20 +471,91 @@ export const useApp = create<AppState>()(
 
         completeLesson: (slug, quiz) =>
           set((s) => {
-            const first = !s.completedLessons[slug];
+            const now = Date.now();
+            const q = Number.isFinite(quiz) ? Math.max(0, Math.min(1, quiz)) : 0;
+            const perfect = q === 1;
+            const nodes = { ...s.nodes };
+            const events: XpEvent[] = [];
+            for (const id of lessonNodeIds(slug)) {
+              if (nodes[id]) continue;
+              nodes[id] = { doneAt: now, perfect, accuracy: q, plays: 1 };
+              events.push({ id: `node:${id}`, at: now, amount: nodeXp(true, false), source: "node", ref: `lesson-page:${slug}` });
+              if (perfect) events.push({ id: `node-perfect:${id}`, at: now, amount: nodeXp(true, true) - nodeXp(true, false), source: "node-perfect", ref: `lesson-page:${slug}` });
+            }
+            const x = addXpEvents(s, events, now);
             const prevQuiz = s.completedLessons[slug]?.quiz ?? 0;
-            const bonus = (first ? 50 : 0) + (quiz === 1 && prevQuiz < 1 ? 25 : 0);
             return {
-              completedLessons: { ...s.completedLessons, [slug]: { at: Date.now(), quiz: Math.max(quiz, prevQuiz) } },
-              xp: s.xp + bonus,
+              nodes,
+              xpLog: x.xpLog,
+              freezeLog: x.freezeLog,
+              xp: totalXp(x.xpLog),
+              completedLessons: { ...s.completedLessons, [slug]: { at: s.completedLessons[slug]?.at ?? now, quiz: Math.max(q, prevQuiz) } },
               activeDays: s.activeDays.includes(today()) ? s.activeDays : [...s.activeDays, today()],
             };
           }),
 
-        completeMission: (id, xp) =>
-          set((s) => (s.missions[id] ? s : { missions: { ...s.missions, [id]: Date.now() }, xp: s.xp + xp })),
+        completeMission: (id) => {
+          const s = get();
+          const p = settleMission(s as unknown as EngineState, id, ctxOf(s));
+          if (Object.keys(p).length) set(p as Partial<AppState>);
+        },
 
-        addXp: (n) => set((s) => ({ xp: s.xp + n })),
+        /* ───────── game mode (lib/game/engine.ts does the work; these apply its patches) ───────── */
+
+        finishSession: (r) => {
+          const done = r && typeof r.id === "string" ? outcomes.get(r.id) : undefined;
+          if (done) return done;
+          const s = get();
+          const { patch, outcome } = settleSession(s as unknown as EngineState, r, ctxOf(s));
+          apply(patch);
+          if (r && typeof r.id === "string") outcomes.set(r.id, outcome);
+          return outcome;
+        },
+
+        loseHeart: (exerciseId) => {
+          const s = get();
+          const log = settleHeartLoss(s, planOf(s.profile.plan), Date.now(), `miss:${String(exerciseId).slice(0, 80)}:${uid()}`);
+          if (log) set({ heartLog: log });
+        },
+
+        openCache: (nodeId) => {
+          const done = outcomes.get(`cache:${nodeId}`);
+          if (done) return done;
+          const s = get();
+          const st = pathStatus(s, planOf(s.profile.plan))[nodeId];
+          const { patch, outcome } = settleCache(s as unknown as EngineState, nodeId, ctxOf(s), st === "available" || st === "current");
+          apply(patch);
+          if (Object.keys(patch).length) outcomes.set(`cache:${nodeId}`, outcome);
+          return outcome;
+        },
+
+        setDailyGoal: (g) => {
+          if ((DAILY_GOALS as readonly number[]).includes(g)) set({ dailyGoal: g });
+        },
+
+        reconcileGame: (now) => {
+          const s = get();
+          const r = reconcile(s as unknown as EngineState, { ...ctxOf(s), now: Number.isFinite(now) ? (now as number) : Date.now() });
+          apply(r.patch);
+          return { freezesUsed: r.freezesUsed, ...(r.leagueResult ? { leagueResult: r.leagueResult } : {}) };
+        },
+
+        setGameSettings: (p) =>
+          set((s) => ({
+            gameSettings: {
+              sound: typeof p.sound === "boolean" ? p.sound : s.gameSettings.sound,
+              haptics: typeof p.haptics === "boolean" ? p.haptics : s.gameSettings.haptics,
+              fewerCelebrations: typeof p.fewerCelebrations === "boolean" ? p.fewerCelebrations : s.gameSettings.fewerCelebrations,
+            },
+          })),
+
+        markLeagueResultSeen: (weekId) => set((s) => (s.league.seenResultFor === weekId ? s : { league: { ...s.league, seenResultFor: weekId } })),
+
+        seedGame: (p) =>
+          set((s) => {
+            const g = sanitizeGame({ ...pickGame(s), ...p });
+            return { ...g, xp: totalXp(g.xpLog) };
+          }),
 
         addPost: (p) => {
           const id = uid();
@@ -510,10 +610,11 @@ export const useApp = create<AppState>()(
     },
     {
       name: "sp-app",
-      version: 1,
+      // v2: game mode. v1 blobs keep their XP as one "legacy" event and their finished lessons as done nodes.
+      version: 2,
       storage: guardedStorage,
       // keep older blobs instead of discarding them; merge() below validates every field
-      migrate: (state) => state as AppState,
+      migrate: (state, version) => (version < 2 && state && typeof state === "object" ? migrateV1(state as Record<string, unknown>, Date.now()) : state) as AppState,
       merge: (persisted, current) => mergeApp(persisted, current),
     },
   ),
@@ -545,7 +646,14 @@ function mergeApp(persisted: unknown, current: AppState): AppState {
   const out: Record<string, unknown> = { ...current };
   for (const k of ["orders", "equityHistory", "watchlist", "activeDays", "posts", "chat"] as const) if (Array.isArray(p[k])) out[k] = (p[k] as unknown[]).filter((x) => x != null);
   for (const k of ["completedLessons", "missions", "liked", "comments", "reported", "following"] as const) if (isRec(p[k])) out[k] = p[k];
-  for (const k of ["cash", "xp"] as const) if (typeof p[k] === "number" && Number.isFinite(p[k])) out[k] = p[k];
+  if (typeof p.cash === "number" && Number.isFinite(p.cash)) out.cash = p.cash;
+  {
+    // game mode: every field validated (malformed events dropped, unknown goal or tier back to the default), and xp is
+    // always the sum of the XP log, never a separately stored number
+    const g = sanitizeGame(p);
+    Object.assign(out, g);
+    out.xp = totalXp(g.xpLog);
+  }
   if (isRec(p.profile)) {
     const prof = { ...current.profile, ...p.profile } as Profile;
     prof.plan = planOf(prof.plan);

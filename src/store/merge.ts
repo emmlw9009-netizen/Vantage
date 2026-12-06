@@ -11,19 +11,31 @@ type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => !!v && typeof v === "object" && !Array.isArray(v);
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-/** Sort direction and cap for the app's known entity lists, by key. */
-const LISTS: Record<string, { dir: "asc" | "desc"; by: string; cap?: number }> = {
+/**
+ * Sort direction and cap for the app's known entity lists, by key. `key` names the identity field when it isn't `id`.
+ * The game logs have NO cap here: a cap would drop events depending on which tab merged last. They are kept small
+ * deterministically by lib/game/rules.ts (compactXpLog, pruneHeartLog, pruneFreezeLog) instead.
+ */
+const LISTS: Record<string, { dir: "asc" | "desc"; by: string; cap?: number; key?: string; tie?: boolean }> = {
   orders: { dir: "desc", by: "at" },
   trades: { dir: "desc", by: "at", cap: 500 },
   posts: { dir: "desc", by: "at" },
   chat: { dir: "asc", by: "at", cap: 100 },
   equityHistory: { dir: "asc", by: "t", cap: 3000 },
+  // game mode: event logs merged by id, so two tabs' XP, hearts and freezes are never lost or doubled
+  xpLog: { dir: "asc", by: "at", tie: true },
+  heartLog: { dir: "asc", by: "at", tie: true },
+  freezeLog: { dir: "asc", by: "at", tie: true },
+  // league.history: one closed week per weekId
+  history: { dir: "asc", by: "weekId", key: "weekId", tie: true },
 };
 
-const keyOf = (x: unknown): string => (isRec(x) ? String(x.id ?? x.t ?? JSON.stringify(x)) : JSON.stringify(x));
+const keyOf = (x: unknown, key?: string): string => (isRec(x) ? String((key ? x[key] : undefined) ?? x.id ?? x.t ?? JSON.stringify(x)) : JSON.stringify(x));
+const cmp = (a: unknown, b: unknown) => (typeof a === "number" && typeof b === "number" ? a - b : String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
 
 function mergeList(base: unknown[], ours: unknown[], theirs: unknown[], name: string): unknown[] {
-  const idx = (a: unknown[]) => new Map(a.map((x) => [keyOf(x), x] as const));
+  const key = LISTS[name]?.key;
+  const idx = (a: unknown[]) => new Map(a.map((x) => [keyOf(x, key), x] as const));
   const b = idx(base), o = idx(ours), t = idx(theirs);
   const out = new Map<string, unknown>();
   for (const k of new Set([...t.keys(), ...o.keys()])) {
@@ -37,8 +49,8 @@ function mergeList(base: unknown[], ours: unknown[], theirs: unknown[], name: st
   }
   let list = [...out.values()];
   const spec = LISTS[name];
-  if (spec && list.every((x) => isRec(x) && typeof x[spec.by] === "number")) {
-    list.sort((x, y) => ((x as Rec)[spec.by] as number) - ((y as Rec)[spec.by] as number));
+  if (spec && list.every((x) => isRec(x) && (typeof x[spec.by] === "number" || (spec.key && typeof x[spec.by] === "string")))) {
+    list.sort((x, y) => cmp((x as Rec)[spec.by], (y as Rec)[spec.by]) || (spec.tie ? cmp(keyOf(x, spec.key), keyOf(y, spec.key)) : 0));
     if (spec.dir === "desc") list.reverse();
     if (spec.cap) list = spec.dir === "desc" ? list.slice(0, spec.cap) : list.slice(-spec.cap);
   } else if (!spec && list.length && list.every((x) => isRec(x) && typeof x.at === "number")) {
@@ -67,12 +79,25 @@ export function merge3(base: unknown, ours: unknown, theirs: unknown, name = "")
   return ours;
 }
 
+/**
+ * Values derived from merged lists, recomputed after every merge so storage never holds a stale copy: `xp` is always
+ * the sum of `xpLog` (two tabs that each added XP would otherwise keep only the last writer's total).
+ */
+function derive(state: unknown): unknown {
+  if (isRec(state) && Array.isArray(state.xpLog)) {
+    let xp = 0;
+    for (const e of state.xpLog) if (isRec(e) && typeof e.amount === "number" && Number.isFinite(e.amount) && e.amount > 0 && typeof e.at === "number" && Number.isFinite(e.at)) xp += e.amount;
+    return { ...state, xp };
+  }
+  return state;
+}
+
 /** Merge three raw persisted blobs ({ state, version }). Falls back to ours if anything does not parse. */
 export function mergeRaw(baseRaw: string | null, oursRaw: string, theirsRaw: string): string {
   try {
     const t = JSON.parse(theirsRaw), o = JSON.parse(oursRaw);
     const b = baseRaw ? JSON.parse(baseRaw) : { state: {} };
-    return JSON.stringify({ ...t, state: merge3(b.state ?? {}, o.state, t.state) });
+    return JSON.stringify({ ...t, state: derive(merge3(b.state ?? {}, o.state, t.state)) });
   } catch {
     return oursRaw;
   }

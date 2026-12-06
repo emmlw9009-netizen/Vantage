@@ -29,7 +29,9 @@ export type Feature =
   | "csv-export"
   | "weekly-debrief"
   | "learning-plan"
-  | "elite-badge";
+  | "elite-badge"
+  | "unlimited-hearts"
+  | "plan-node";
 
 /** Payments are not live: plans can only be previewed in test mode. Task 11 derives this from the Stripe configuration. */
 export const PAYMENTS_LIVE = false;
@@ -57,6 +59,9 @@ const NEEDS: Record<Feature, PlanId> = {
   "weekly-debrief": "elite",
   "learning-plan": "elite",
   "elite-badge": "elite",
+  // game mode (game-direction.md §12): paying removes waiting, never a streak or league advantage
+  "unlimited-hearts": "premium",
+  "plan-node": "elite",
 };
 
 /** Anything that is not a known plan (missing, tampered, from an older build) is Free. */
@@ -116,6 +121,7 @@ export const PLANS: Record<PlanId, Plan> = {
       "Unlimited trades",
       `All ${ALL_LESSON_COUNT} lessons in the app, with quizzes, missions and the interactive tools`,
       "Unlimited messages to Nova",
+      "Unlimited hearts in lessons",
       "Journal: most common mistakes and the patterns Nova sees",
       "The 50-day average on price charts",
       "Join the weekly challenges",
@@ -128,7 +134,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: "Elite",
     price: 60,
     tagline: "A weekly review and a plan made from your own trades.",
-    features: ["Everything in Premium", "A weekly debrief of your last 7 days", "A personal learning plan built from your most frequent mistakes", "The Elite badge on your posts and leaderboard row"],
+    features: ["Everything in Premium", "A weekly debrief of your last 7 days", "A personal practice node on your trail, built from your trades", "A personal learning plan built from your most frequent mistakes", "The Elite badge on your posts and leaderboard row"],
     summary: "Elite includes everything in Premium, plus a weekly debrief of your trades and a personal learning plan built from your most frequent mistakes.",
   },
 };
@@ -155,6 +161,7 @@ export const COMPARISON: { group: string; rows: ComparisonRow[] }[] = [
     rows: [
       { label: "Lessons in the app, with quizzes and missions", note: "Lessons in modules 1 and 2 are also free to read on our public lessons pages; later lessons show their introduction there.", values: { free: `Modules 1 and 2 (${FREE_LESSONS})`, premium: `All ${ALL_LESSON_COUNT}`, elite: `All ${ALL_LESSON_COUNT}` } },
       { label: "Interactive tools in lessons", note: "The position size and reward to risk calculators are also free on our website.", values: { free: false, premium: true, elite: true } },
+      { label: "Hearts in lessons", note: "On Free, a heart comes back every 30 minutes, and finishing a practice session earns one back at any time.", values: { free: "5, refilling", premium: "Unlimited", elite: "Unlimited" } },
       { label: "Personal learning plan", values: { free: false, premium: false, elite: true } },
     ],
   },

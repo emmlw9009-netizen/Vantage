@@ -76,10 +76,12 @@ export default function LessonPage() {
     setSubmitted(true);
     const score = correct / lesson.quiz.length;
     const first = !completed;
+    // game mode (T2): XP comes from the lesson's trail nodes (20 each, +5 when perfect), so report what was really added
+    const xpBefore = useApp.getState().xp;
     completeLesson(slug, score);
+    const gained = useApp.getState().xp - xpBefore;
     if (first) track("LessonComplete", { lesson: slug });
-    const bonus = score === 1 && (completed?.quiz ?? 0) < 1;
-    push({ title: score === 1 ? "Perfect quiz" : "Lesson complete", body: first ? `${50 + (bonus ? 25 : 0)} XP added.` : bonus ? "25 XP quiz bonus added." : "Progress saved.", tone: "good" });
+    push({ title: score === 1 ? "Perfect quiz" : "Lesson complete", body: gained > 0 ? `${gained} XP added.` : "Progress saved.", tone: "good" });
   };
 
   return (

@@ -72,13 +72,49 @@ const LEGAL_ROUTES = [
   ["/copyright", "Copyright and DMCA policy"],
   ["/accessibility", "Accessibility statement"],
 ];
-const ROUTES = ["/", "/dashboard", "/markets", "/markets/NVDA", "/markets/SPY", "/learn", "/learn/position-sizing", "/learn/risk-reward", "/learn/trends-and-candles", "/coach", "/community", "/journal", "/settings", "/lessons", "/lessons/position-sizing", "/tools/position-size-calculator", "/tools/reward-risk-calculator", "/share/score?s=92&l=Disciplined&sym=NVDA&side=buy", "/pricing", "/upgrade", "/debrief", ...LEGAL_ROUTES.map((r) => r[0])];
+// Game-mode checks live in scripts/verify-game/<task>.cjs ({ routes?, run(ctx) }), so parallel tasks never edit the same
+// block of this file. Their routes join ROUTES (screenshots, overflow, links); run(ctx) is called after the core flows.
+const GAME_DIR = path.join(__dirname, "verify-game");
+const GAME = fs.existsSync(GAME_DIR) ? fs.readdirSync(GAME_DIR).filter((f) => f.endsWith(".cjs")).sort().map((f) => ({ file: f, ...require(`./verify-game/${f}`) })) : [];
+const ROUTES = [...new Set(["/", "/dashboard", "/markets", "/markets/NVDA", "/markets/SPY", "/learn", "/learn/position-sizing", "/learn/risk-reward", "/learn/trends-and-candles", "/coach", "/community", "/journal", "/settings", "/lessons", "/lessons/position-sizing", "/tools/position-size-calculator", "/tools/reward-risk-calculator", "/share/score?s=92&l=Disciplined&sym=NVDA&side=buy", "/pricing", "/upgrade", "/debrief", ...LEGAL_ROUTES.map((r) => r[0]), ...GAME.flatMap((g) => g.routes ?? []).filter((r) => typeof r === "string")])];
 // the current terms version, read from the one source of truth so a legal update never leaves verify behind
 const TERMS_VERSION = /termsVersion:\s*"([^"]+)"/.exec(fs.readFileSync(path.join(__dirname, "../src/lib/legal.ts"), "utf8"))[1];
 /** Task 10 copy that must appear verbatim (plan, owner decision). */
 const RENEWAL = "Billed monthly. Renews automatically until you cancel. Cancel anytime in Settings.";
 const TEST_MODE = "Payments aren't live yet. You can preview this plan in test mode at no charge.";
 /** Onboarding step 1 now requires the consent checkbox before Continue or Skip. */
+/**
+ * Load a TypeScript module from the repo (path relative to the repo root, e.g. "src/lib/game/rules.ts") into a vm,
+ * transpiled with ts.transpileModule. `@/…` and relative imports resolve recursively through the same loader, with a
+ * module cache, so pure modules (rules, grade, league, exercises, path…) can be unit-tested here. `import type` is
+ * erased by the transpiler. @/store/sync is stubbed (no browser here).
+ */
+const tsModules = {};
+function loadTs(relPath) {
+  const ts = require("typescript");
+  const vm = require("vm");
+  const root = path.join(__dirname, "..");
+  const resolveFile = (base) => {
+    for (const c of [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")]) if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
+    throw new Error(`loadTs: cannot resolve ${path.relative(root, base)}`);
+  };
+  const load = (file) => {
+    if (tsModules[file]) return tsModules[file].exports;
+    const src = ts.transpileModule(fs.readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true, jsx: ts.JsxEmit.React } }).outputText;
+    const mod = { exports: {} };
+    tsModules[file] = mod; // cached before running, so import cycles see the partial exports (like Node)
+    const req = (r) => {
+      if (r === "@/store/sync") return { markDeleted() {}, withWriteLock: (f) => Promise.resolve(f()), guardActions: (_n, a) => a, guardedStorage: undefined };
+      if (r.startsWith("@/")) return load(resolveFile(path.join(root, "src", r.slice(2))));
+      if (r.startsWith("./") || r.startsWith("../")) return load(resolveFile(path.join(path.dirname(file), r)));
+      return require(r);
+    };
+    vm.runInNewContext(src, { module: mod, exports: mod.exports, require: req, console, process: { env: {} }, Blob: function () {}, URL, document: {}, setTimeout, clearTimeout });
+    return mod.exports;
+  };
+  return load(resolveFile(path.join(root, relPath)));
+}
+
 async function consent(page) {
   await page.getByLabel(/I.m 18 or older/).check();
 }
@@ -446,8 +482,12 @@ async function finish() {
   const answers = [1, 2]; // correct answers for this lesson
   for (let i = 0; i < (await fs_.count()); i++) await fs_.nth(i).locator("button").nth(answers[i]).click();
   await page.getByRole("button", { name: "Check answers" }).click();
-  s = await stateWhen(page, (st) => st.completedLessons["position-sizing"]?.quiz === 1 && st.xp - xpBefore >= 75);
-  check("lesson completion + perfect quiz awards 75 XP", s.completedLessons["position-sizing"]?.quiz === 1 && s.xp - xpBefore >= 75, `+${s.xp - xpBefore} XP`);
+  // game mode (§11.2): the old 50 + 25 lesson bonus is retired; the old page marks the lesson's two nodes done with
+  // first-completion node XP (20 + 5 perfect each), and xp is always the sum of the XP log
+  s = await stateWhen(page, (st) => st.completedLessons["position-sizing"]?.quiz === 1 && st.xp - xpBefore >= 50);
+  const sumLog = (st) => (st.xpLog ?? []).reduce((a, e) => a + e.amount, 0);
+  const nodeEv = (id) => (s.xpLog ?? []).find((e) => e.id === id)?.amount;
+  check("lesson completion + perfect quiz marks both lesson nodes done with 2 × 25 node XP (no old 50 + 25 bonus), and xp equals the XP log", s.completedLessons["position-sizing"]?.quiz === 1 && ["risk-1", "risk-2"].every((n) => nodeEv(`node:${n}`) === 20 && nodeEv(`node-perfect:${n}`) === 5 && s.nodes?.[n]?.perfect) && s.xp === sumLog(s), `+${s.xp - xpBefore} XP, log ${sumLog(s)}`);
 
   // lesson widgets (Task 4)
   await section("lesson widgets (Task 4)", async () => {
@@ -2830,6 +2870,17 @@ async function finish() {
   // ---------------- every page × theme × device ----------------
   // Screenshots use reduced motion so they show final states (and exercise the reduced-motion paths);
   // the landing hero animation is checked separately with motion on.
+  // ---------------- game mode (scripts/verify-game/*.cjs) ----------------
+  {
+    const gameStorage = await ctx.storageState();
+    const gctx = { section, check, browser, BASE, storage: gameStorage, consent, state, stateWhen, waitFor, watch, loadTs, devices, SHOTS };
+    for (const g of GAME) {
+      if (typeof g.run !== "function") continue;
+      console.log(`\nGame: ${g.file}`);
+      await section(`game module ${g.file}`, () => g.run(gctx));
+    }
+  }
+
   console.log("\nPages, themes, devices, links");
   const storage = await ctx.storageState();
   const links = new Set();
